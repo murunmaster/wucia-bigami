@@ -1086,17 +1086,17 @@ function renderMods() {
     filters: function (s) {
       return '<div class="field"><label for="f-q">검색</label><input id="f-q" type="search" data-f="q" value="' + esc(s.q || "") + '"></div>' +
         '<div class="field"><span class="lbl">타입</span>' + chips("t", uniq(R.map(function (r) { return r.t; })), s.t) + "</div>" +
-        '<div class="field"><span class="lbl">대상 오의</span>' + chips("f", ["연환", "흡성", "신법", "호신강기"], s.f) + "</div>" +
+        '<div class="field"><span class="lbl">대상 오의</span>' + chips("f", ["일격", "영역", "화신", "만상"], s.f) + "</div>" +
         '<p class="hint">개조는 강점 하나에 약점 하나를 함께 골라요. 절정부터는 개조 점수만큼 약점을 덜 고를 수 있어요.</p>';
     },
-    match: function (r, s) { return q(r, s, ["n", "e"]) && (!s.t || !s.t.length || s.t.indexOf(r.t) >= 0) && (!s.f || !s.f.length || s.f.some(function (f) { return modFits(r, f); })); },
+    match: function (r, s) { return q(r, s, ["n", "e"]) && (!s.t || !s.t.length || s.t.indexOf(r.t) >= 0) && (!s.f || !s.f.length || s.f.some(function (f) { return !r.tgt || r.tgt.indexOf("모든") >= 0 || r.tgt.split("·").some(function (t) { return t.replace(/\(.*$/, "").trim() === f; }); })); },
     card: function (r) { return simpleCard(r, "<span>대상 <b>" + esc(r.tgt) + "</b></span><span>" + esc(r.lim) + "</span>"); }
   });
 }
 function modFits(m, form) { if (!m.tgt || m.tgt.indexOf("모든") >= 0) return true; if (window.WX_OG && WX_OG.fitsTgt) return WX_OG.fitsTgt(m.tgt, form); return m.tgt.indexOf(form) >= 0; }
 
 /* ───────── 캐릭터 빌더 ───────── */
-function blankChar() { return { id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: "", alias: "", lv: "삼류", group: "", school: "", skills: [], mg: [], bg: [], items: {}, money: 0, ougi: [], ogVer: 3, mkVer: (window.WX_MK_VER || 3), notes: "", other: false, gapManual: false, gaps: [], wrapH: false, wrapV: false, exp: 0, expLog: [], status: "플레이 중", portrait: "", pub: false, rel: [], atk: "" }; }
+function blankChar() { return { id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: "", alias: "", lv: "삼류", group: "", school: "", skills: [], mg: [], bg: [], items: {}, money: 0, ougi: [], ogVer: 4, mkVer: (window.WX_MK_VER || 3), notes: "", other: false, gapManual: false, gaps: [], wrapH: false, wrapV: false, exp: 0, expLog: [], status: "플레이 중", portrait: "", pub: false, rel: [], atk: "" }; }
 var STATUSES = ["플레이 중", "쉬는 중", "은퇴", "사망"];
 /* 예전에 만든 캐릭터에도 새 칸을 채운다 */
 var BASIC_ATK = "접근전 공격";

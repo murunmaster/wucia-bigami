@@ -114,18 +114,17 @@
       return;
     }
     if (k === "drain") {
-      if (!b) { MODE = { type: "og", o: o, rg: 2 + (ogHas(o, "뻗기") ? 1 : 0) - (ogHas(o, "단척") ? 1 : 0) }; INFO = "흡성: 간격 " + MODE.rg + " 안의 적 1명을 누르세요."; draw(true); return; }
+      if (!b) { MODE = { type: "og", o: o, rg: 2 + (ogHas(o, "뻗기") ? 1 : 0) - (ogHas(o, "단척") ? 1 : 0) }; INFO = "일격·흡: 간격 " + MODE.rg + " 안의 적 1명을 누르세요."; draw(true); return; }
       var d = T().dist(t, b), rg = MODE && MODE.rg || 2; if (d > rg) { toast("간격 " + rg + "인데 " + d + "칸 떨어져 있어요"); return; }
       var dm = 2 - (ogHas(o, "미력") ? 1 : 0); MODE = null;
-      U(t.id, { clx: { v: 2, u: R.round + 1 } }, u);
-      U(b.id, { clx: { v: -2, u: R.round + 1 }, dq: (b.dq || []).concat([{ ty: "사격전", n: dm, mn: o.name, r: R.round, g: R.cur || 0 }]) }, u);
-      say(head + " → " + b.n + ": 사격전 " + dm + "점(회피 없음). 다음 라운드 종료까지 " + b.n + " 코스트 한계 −2, " + t.n + " +2. 입힌 만큼 " + t.n + "이(가) 생명력을 회복합니다" + (ogHas(o, "삼키기") ? "(삼키기 +1)" : "") + "." + (ogHas(o, "뚫기") ? " 뚫기: 줄여도 1점은 잃는다." : "") + (ogHas(o, "역류") ? " 역류: " + b.n + "은(는) 다음 라운드 종료까지 보조 무공을 쓸 수 없다." : "") + (ogHas(o, "역혈") ? " 역혈: 대상이 마공·괴력난신이면 회복하는 대신 사격전 1점을 입는다." : ""), "act", u, t.n);
+            U(b.id, { clx: { v: -1, u: R.round + 1 }, dq: (b.dq || []).concat([{ ty: "사격전", n: dm, mn: o.name, r: R.round, g: R.cur || 0 }]) }, u);
+      say(head + " → " + b.n + ": 사격전 " + dm + "점(회피 없음). 다음 라운드 종료까지 " + b.n + " 코스트 한계 −1. 입힌 만큼 " + t.n + "이(가) 생명력을 회복합니다" + (ogHas(o, "삼키기") ? "(삼키기 +1)" : "") + "." + (ogHas(o, "뚫기") ? " 뚫기: 줄여도 1점은 잃는다." : "") + (ogHas(o, "역류") ? " 역류: " + b.n + "은(는) 다음 라운드 종료까지 보조 무공을 쓸 수 없다." : "") + (ogHas(o, "역혈") ? " 역혈: 대상이 마공·괴력난신이면 회복하는 대신 사격전 1점을 입는다." : ""), "act", u, t.n);
       return;
     }
     if (k === "dash") {
-      var mv = 4 + (ogHas(o, "뻗기") ? 1 : 0) - (ogHas(o, "단척") ? 1 : 0), neg = 1 + (ogHas(o, "버티기") ? 1 : 0), dm2 = 1 + (ogHas(o, "베기") ? 1 : 0);
+      var mv = 4 + (ogHas(o, "뻗기") ? 1 : 0) - (ogHas(o, "단척") ? 1 : 0), neg = 2 + (ogHas(o, "버티기") ? 1 : 0), dm2 = 1 + (ogHas(o, "베기") ? 1 : 0);
       U(t.id, { sb: { r: R.round, neg: neg, dm: dm2, used: false, mv: mv } }, u);
-      MODE = { type: "place" }; INFO = "신법: 곧바로 " + mv + "칸까지 옮길 칸을 누르세요(비용 없음).";
+      MODE = { type: "place" }; INFO = "화신·신: 곧바로 " + mv + "칸까지 옮길 칸을 누르세요(비용 없음).";
       say(head + ". 곧바로 " + mv + "칸까지 옮긴다. 이번 라운드 종료까지 자신을 노린 명중 판정에 불리점 2, 자신을 노린 공격 " + neg + "번은 빗나간다. 다음 공격 무공은 대상 회피 불리점 1, 대미지 +" + dm2 + "." + (ogHas(o, "탈력") ? " 탈력: 이번 라운드 회피 판정에 불리점 1." : ""), "act", u, t.n);
       return;
     }
