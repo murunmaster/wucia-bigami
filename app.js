@@ -644,7 +644,7 @@ function rulesHref(group) {
   if (!hasData) return "";
   if (!RULES) RULES = parseRules(DATA.rules);
   for (var i = 0; i < RULES.length; i++) {
-    if (RULES[i].title.indexOf("문파 정보") < 0) continue;
+    if (RULES[i].title.replace(/\s+/g, "") !== "문파" && RULES[i].title.indexOf("문파 정보") < 0) continue;
     for (var j = 0; j < RULES[i].subs.length; j++) if (RULES[i].subs[j].title === group) return "#rules-" + i + (j ? "-" + j : "");
     return "#rules-" + i;
   }
@@ -807,7 +807,7 @@ function mdHtml(lines) {
   return html;
 }
 /* ── 룰북 안 연결: 구글 문서의 내부 링크는 about:blank로 들어오므로 제목으로 맞는 페이지를 찾아 잇는다 ── */
-var RULE_KEYS = { "문파": "문파 정보", "특기": "특기", "성장": "성장", "오의": "오의", "진행": "진행", "세계관": "세계관" };
+var RULE_KEYS = { "문파": "문파", "특기": "특기", "성장": "성장과 리스펙", "오의": "오의", "진행": "판정", "세계관": "세계관" };
 var RULE_ROUTE_KEYS = { "무공": "#mugong", "배경": "#background", "내력": "#background", "보급품": "#items", "도구": "#items", "기보": "#items", "개조": "#mods" };
 function rulePageHref(title) {
   if (!RULES) return "";
@@ -831,15 +831,15 @@ function linkRuleRefs(src) {
 /* 캐릭터 메이킹 각 단계에서 넘어갈 곳 */
 var MAKING_REL = {
   "개요": [["인물지에서 바로 만들기", "#builder"]],
-  "문파": [["문파 정보", "p:문파 정보"], ["문파 현황", "p:문파 현황"], ["문파 소재지 · 강호도", "#map"]],
+  "문파": [["문파 (조건·법식·지금)", "p:문파"], ["문파 소재지 · 강호도", "#map"]],
   "특기": [["특기 전체 목록", "p:특기"]],
   "무공": [["무공록에서 찾기", "#mugong"]],
   "배경": [["내력에서 찾기", "#background"]],
   "보급품": [["기물에서 찾기", "#items"]],
   "오의": [["오의 형태·개조 규칙", "p:오의"], ["오의첩에서 찾기", "#mods"]],
   "일절(一絶)": [["인물지에서 적기", "#builder"]],
-  "거두의 연(緣)": [["문파 현황 · 거두 찾기", "p:문파 현황"], ["인물지에서 적기", "#builder"]],
-  "캐릭터의 성장": [["성장 규칙", "p:성장"]]
+  "거두의 연(緣)": [["문파 · 거두 찾기", "p:문파"], ["인물지에서 적기", "#builder"]],
+  "캐릭터의 성장": [["성장 규칙", "p:성장과 리스펙"]]
 };
 function makingRel(P, S) {
   if (P.title.replace(/\s+/g, "") !== "캐릭터메이킹") return "";
