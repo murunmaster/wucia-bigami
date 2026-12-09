@@ -55,6 +55,11 @@ var RANGES = {
 };
 
 var LEVELS = ["삼류", "이류", "일류", "절정", "화경", "현경"];
+/* 소성(룰북 '성장'): 다음 경지에서 늘어나는 것 하나를 미리 받는다. c.so = "sk"|"mg"|"bg"|"og"|"mod" */
+var SO_KEYS = [["sk", "특기"], ["mg", "무공"], ["bg", "배경 장점"], ["og", "오의"], ["mod", "오의개조 점수"]];
+function soOpts(lv) { var nx = nextLv(lv); if (!nx) return []; return SO_KEYS.filter(function (k) { return LIMITS[nx][k[0]] > LIMITS[lv][k[0]]; }); }
+function limOf(c) { var L = Object.assign({}, LIMITS[c.lv] || LIMITS["삼류"]); if (c.so && soOpts(c.lv).some(function (k) { return k[0] === c.so; })) L[c.so] += 1; return L; }
+function yeonCap(lv) { var i = LEVELS.indexOf(lv); return 3 + (i >= 3 ? 1 : 0) + (i >= 5 ? 1 : 0); }
 var LIMITS = {
   "삼류": { exp: 0, sk: 5, mg: 4, og: 0, mod: 0, bg: 1 },
   "이류": { exp: 10, sk: 5, mg: 5, og: 1, mod: 0, bg: 1 },
@@ -832,6 +837,8 @@ var MAKING_REL = {
   "배경": [["내력에서 찾기", "#background"]],
   "보급품": [["기물에서 찾기", "#items"]],
   "오의": [["오의 형태·개조 규칙", "p:오의"], ["오의첩에서 찾기", "#mods"]],
+  "일절(一絶)": [["인물지에서 적기", "#builder"]],
+  "거두의 연(緣)": [["문파 현황 · 거두 찾기", "p:문파 현황"], ["인물지에서 적기", "#builder"]],
   "캐릭터의 성장": [["성장 규칙", "p:성장"]]
 };
 function makingRel(P, S) {
@@ -1096,7 +1103,7 @@ function renderMods() {
 function modFits(m, form) { if (!m.tgt || m.tgt.indexOf("모든") >= 0) return true; if (window.WX_OG && WX_OG.fitsTgt) return WX_OG.fitsTgt(m.tgt, form); return m.tgt.indexOf(form) >= 0; }
 
 /* ───────── 캐릭터 빌더 ───────── */
-function blankChar() { return { id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: "", alias: "", lv: "삼류", group: "", school: "", skills: [], mg: [], bg: [], items: {}, money: 0, ougi: [], ogVer: 4, mkVer: (window.WX_MK_VER || 3), notes: "", other: false, gapManual: false, gaps: [], wrapH: false, wrapV: false, exp: 0, expLog: [], status: "플레이 중", portrait: "", pub: false, rel: [], atk: "" }; }
+function blankChar() { return { id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: "", alias: "", lv: "삼류", group: "", school: "", skills: [], mg: [], bg: [], items: {}, money: 0, ougi: [], ogVer: 4, mkVer: (window.WX_MK_VER || 3), notes: "", other: false, gapManual: false, gaps: [], wrapH: false, wrapV: false, exp: 0, expLog: [], status: "플레이 중", portrait: "", pub: false, rel: [], atk: "", ilj: "", yeon: [], yeonX: 0, so: "" }; }
 var STATUSES = ["플레이 중", "쉬는 중", "은퇴", "사망"];
 /* 예전에 만든 캐릭터에도 새 칸을 채운다 */
 var BASIC_ATK = "접근전 공격";
@@ -1167,7 +1174,7 @@ function schoolMatch(r, c) { return c.school && (norm(r.s) === norm(c.school) ||
 
 function renderBuilder() {
   var c = cur();
-  var L = LIMITS[c.lv];
+  var L = limOf(c);
   var grp = grpOf(c.group, c.school);
   var cond = grp && grp.schools[c.school] || [];
   var skillsBy = {};
@@ -1247,6 +1254,7 @@ function renderBuilder() {
     (c.ougi.length < L.og ? '<div><button class="btn" id="b-ogadd" type="button">오의 추가</button></div>' : "") + "</section>" +
 
     relSectionHtml(c) +
+    yeonSectionHtml(c) +
     expSectionHtml(c, L) +
     '<section class="step"><div class="step-h"><h2>메모</h2></div><div class="field"><label for="b-notes">배경 이야기, 감정 등</label><textarea id="b-notes" rows="4">' + esc(c.notes) + "</textarea></div></section>" +
 
@@ -1310,6 +1318,7 @@ function renderBuilder() {
   $("#b-new").onclick = function () { var n = blankChar(); chars.push(n); curId = n.id; rerender(); };
   bindRollPanel(c);
   bindExp(c, rerender);
+  bindYeon(c, rerender);
   bindRel(c, rerender);
   $("#b-status").onchange = function (e) { c.status = e.target.value; save(); drawSheet(c); };
   $("#b-pt").onchange = function (e) {
@@ -1390,7 +1399,7 @@ function modBalance(o, L) {
 function find(list, n) { var r = list.filter(function (x) { return x.n === n; })[0]; if (!r && window.WX_RENAME && WX_RENAME[n]) { var n2 = WX_RENAME[n]; r = list.filter(function (x) { return x.n === n2; })[0]; } return r || { n: n, e: "(시트에서 찾을 수 없음)" }; }
 
 function checks(c) {
-  var L = LIMITS[c.lv], g = grpOf(c.group, c.school), out = [];
+  var L = limOf(c), g = grpOf(c.group, c.school), out = [];
   function add(ok, msg) { out.push([ok, msg]); }
   add(!!c.school, c.school ? "문파: " + c.group + " · " + c.school : "문파를 고르세요");
   add(c.skills.length === L.sk, "특기 " + c.skills.length + "/" + L.sk);
@@ -1439,6 +1448,9 @@ function sheetText(c) {
     });
   }
   if ((c.rel || []).length) { L.push(""); L.push("■ 인물·감정"); c.rel.forEach(function (r) { L.push("- " + (r.n || "?") + (r.emo ? " — " + r.emo + "(" + (EMO_NEG.indexOf(r.emo) >= 0 ? "−" : "+") + ")" : "") + (r.home ? " · 거처" : "") + (r.secret ? " · 비밀" : "") + (r.og ? " · 오의: " + r.og : "") + (r.note ? " · " + r.note : "")); }); }
+  if (c.ilj) { L.push(""); L.push("■ 일절: " + c.ilj); }
+  if ((c.yeon || []).length) { L.push(""); L.push("■ 거두의 연"); c.yeon.forEach(function (y) { L.push("- " + (y.n || "?") + " — " + (y.k || "긍정") + " " + (Number(y.p) || 1) + "점"); }); }
+  if (c.so) { var sg = SO_KEYS.filter(function (k) { return k[0] === c.so; })[0]; if (sg) L.push("소성: " + sg[1] + " +1"); }
   if (c.notes) { L.push(""); L.push("■ 메모"); L.push(c.notes); }
   return L.join("\n");
 }
@@ -1459,6 +1471,8 @@ function sheetBody(c) {
     ((c.ougi || []).length ? "<div><h4>오의</h4><ul>" + c.ougi.map(function (o) { return "<li><b>" + esc(o.name || "무명 오의") + "</b> 《" + esc(o.skill || "?") + "》 " + esc(o.form || "") + ((o.mods || []).length ? '<div class="eff">' + o.mods.map(esc).join(", ") + "</div>" : "") + "</li>"; }).join("") + "</ul></div>" : "") +
     ((c.expLog || []).length ? "<div><h4>경험치 기록</h4><ul class=\"xplog\">" + c.expLog.slice(-6).reverse().map(function (x) { return "<li><b>" + (x.n > 0 ? "+" : "") + x.n + "</b> " + esc(x.why || "") + ' <span class="hint">' + esc(fmtDate(x.at)) + "</span></li>"; }).join("") + "</ul></div>" : "") +
     ((c.rel || []).length ? "<div><h4>인물·감정</h4><ul>" + c.rel.map(function (r) { var neg = EMO_NEG.indexOf(r.emo) >= 0; return "<li><b>" + esc(r.n || "이름 없음") + "</b> " + (r.emo ? '<span class="emo ' + (neg ? "neg" : "pos") + '">' + esc(r.emo) + (neg ? " −1" : " +1") + "</span>" : "") + ((r.home || r.secret || r.og || r.note) ? '<div class="eff">' + [r.home ? "거처 앎" : "", r.secret ? "비밀 앎" : "", r.og ? "오의: " + esc(r.og) : "", esc(r.note || "")].filter(Boolean).join(" · ") + "</div>" : "") + "</li>"; }).join("") + "</ul></div>" : "") +
+    (c.ilj ? '<div><h4>일절</h4><div class="eff">' + esc(c.ilj) + "</div></div>" : "") +
+    ((c.yeon || []).length ? '<div><h4>거두의 연</h4><div class="eff">' + c.yeon.map(function (y) { return esc((y.n || "?") + " · " + (y.k || "긍정") + " " + (Number(y.p) || 1)); }).join("<br>") + "</div></div>" : "") +
     (c.notes ? '<div><h4>메모</h4><div class="eff" style="white-space:pre-wrap">' + esc(c.notes) + "</div></div>" : "");
 }
 function drawSheet(c) {
@@ -1493,6 +1507,46 @@ function drawSheet(c) {
 /* ───────── 인물지: 인물·감정 ─────────
    캐릭터 시트의 '인물란'(인물명·거처·비밀·오의·감정·기타)과 같은 칸이다. */
 var EMO_POS = ["공감", "우정", "애정", "충성", "동경", "광신"], EMO_NEG = ["불신", "분노", "질투", "모멸", "열등감", "살의"];
+/* ── 일절·거두의 연 (룰북 '캐릭터 메이킹') ── */
+var YEON_KIND = ["긍정", "애증", "부정"];
+function yeonSectionHtml(c) {
+  var ys = c.yeon || [], sum = ys.reduce(function (a, y) { return a + (Number(y.p) || 0); }, 0), cap = yeonCap(c.lv) + (Number(c.yeonX) || 0);
+  var rows = ys.map(function (y, i) {
+    return '<div class="rel-row" data-yi="' + i + '">' +
+      '<input data-yk="n" value="' + esc(y.n || "") + '" placeholder="거두(천마·문파 수장 등)" aria-label="거두">' +
+      '<select data-yk="k" aria-label="관계">' + YEON_KIND.map(function (k) { return "<option" + (y.k === k ? " selected" : "") + ">" + k + "</option>"; }).join("") + "</select>" +
+      '<select data-yk="p" aria-label="연 점수">' + [1, 2, 3].map(function (n) { return "<option" + (Number(y.p) === n ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select>" +
+      '<button type="button" class="btn small" data-yroll="' + i + '">연 굴림 ' + (Number(y.p) || 1) + "d6</button>" +
+      '<button type="button" class="linkbtn" data-ydel="' + i + '">지우기</button></div>';
+  }).join("");
+  return '<section class="step"><div class="step-h"><h2>일절과 거두의 연</h2><span class="quota' + (sum === cap ? " full" : sum > cap ? " over" : "") + '">연 ' + sum + " / " + cap + "</span></div>" +
+    '<div class="field"><label for="b-ilj">일절(一絶) — 강호에 이 사람 말고는 없는 한 가지</label><input id="b-ilj" maxlength="120" value="' + esc(c.ilj || "") + '" placeholder="예: 죽은 사부의 넋이 검집에 산다"></div>' +
+    '<p class="hint">연은 3점(절정 +1, 현경 +1)을 거두들에게 1~3점씩 나눠요. 세션을 시작할 때 거두마다 연 점수만큼 1d6: 6 이득, 5 얽힘이 따르는 이득. 숙적 문파 수장과는 긍정 연을 맺을 수 없어요.</p>' +
+    '<div class="rels" id="b-yeon">' + rows + "</div>" +
+    '<div class="xp-row"><button class="btn small" type="button" id="b-yadd">거두 추가</button><label class="hint">은퇴 PC 등으로 더 받은 연 <input type="number" id="b-yx" min="0" max="3" step="1" value="' + (Number(c.yeonX) || 0) + '" style="width:3.5em"></label><span id="b-yres" class="hint" role="status" aria-live="polite"></span></div></section>';
+}
+function bindYeon(c, rerender) {
+  c.yeon = c.yeon || [];
+  var ilj = $("#b-ilj"); if (ilj) ilj.oninput = function (e) { c.ilj = e.target.value; save(); drawSheet(c); };
+  var yx = $("#b-yx"); if (yx) yx.onchange = function (e) { c.yeonX = Math.max(0, Math.min(3, Math.floor(Number(e.target.value) || 0))); rerender(); };
+  var add = $("#b-yadd"); if (add) add.onclick = function () { c.yeon.push({ n: "", k: "긍정", p: 1 }); rerender(); var ins = document.querySelectorAll('#b-yeon [data-yk="n"]'); if (ins.length) ins[ins.length - 1].focus(); };
+  var box = $("#b-yeon"); if (!box) return;
+  function upd(e) {
+    var row = e.target.closest("[data-yi]"), k = e.target.dataset.yk; if (!row || !k) return;
+    var y = c.yeon[Number(row.dataset.yi)]; if (!y) return;
+    y[k] = k === "p" ? Number(e.target.value) : e.target.value; save(); drawSheet(c);
+    if (k === "p" && e.type === "change") rerender();
+  }
+  box.addEventListener("input", upd); box.addEventListener("change", upd);
+  box.addEventListener("click", function (e) {
+    var d = e.target.closest("[data-ydel]"); if (d) { c.yeon.splice(Number(d.dataset.ydel), 1); rerender(); return; }
+    var r = e.target.closest("[data-yroll]"); if (!r) return;
+    var y = c.yeon[Number(r.dataset.yroll)]; if (!y) return;
+    var dice = []; for (var i = 0; i < (Number(y.p) || 1); i++) dice.push(1 + Math.floor(Math.random() * 6));
+    var six = dice.filter(function (v) { return v === 6; }).length, five = dice.filter(function (v) { return v === 5; }).length;
+    var res = $("#b-yres"); if (res) res.textContent = (y.n || "거두") + " " + dice.join(",") + " → " + (six || five ? (six ? "이득 " + six : "") + (six && five ? " · " : "") + (five ? "얽힘이 따르는 이득 " + five : "") : "아무 일 없음");
+  });
+}
 function relSectionHtml(c) {
   var rows = (c.rel || []).map(function (r, i) {
     var o = '<option value="">감정 없음</option><optgroup label="긍정 (+1)">' + EMO_POS.map(function (e, k) { return "<option" + (r.emo === e ? " selected" : "") + ">" + e + "</option>"; }).join("") + '</optgroup><optgroup label="부정 (−1)">' + EMO_NEG.map(function (e) { return "<option" + (r.emo === e ? " selected" : "") + ">" + e + "</option>"; }).join("") + "</optgroup>";
@@ -1576,27 +1630,37 @@ function shrinkImage(file) {
 }
 
 /* ── 경험치 ── */
-var EXP_QUICK = [[1, "위기 해결"], [2, "강적"], [2, "법식 달성"], [2, "캠페인 종료"]];
+var EXP_QUICK = [[1, "위기 해결"], [2, "강적"], [2, "법식 달성"], [2, "캠페인 종료"], [1, "강호 보고"], [1, "단점"]];
 function nextLv(lv) { var i = LEVELS.indexOf(lv); return i >= 0 && i < LEVELS.length - 1 ? LEVELS[i + 1] : ""; }
 function expSectionHtml(c, L) {
   var nx = nextLv(c.lv), cost = nx ? LIMITS[nx].exp : 0;
   return '<section class="step"><div class="step-h"><h2>경험치</h2><span class="quota' + (nx && c.exp >= cost ? " full" : "") + '">보유 ' + (c.exp || 0) + "</span></div>" +
-    '<p class="hint">위기 해결 1점(세션당 3점까지) · 강적 2점(두목·경지가 높은 적) · 법식 달성 2점(세션당 1번) · 캠페인 종료 2점. 경지를 올리면 다음 경지의 경험치만큼 씁니다' + (nx ? " (" + esc(nx) + " " + cost + "점)." : ".") + "</p>" +
+    '<p class="hint">위기 해결 1점(세션당 3점까지) · 강적 2점(두목·경지가 높은 적) · 법식 달성 2점(세션당 1번) · 캠페인 종료 2점 · 강호 보고 1점(세션당 1번) · 단점 1점(단점이 발목을 잡은 세션, 1번). 경지를 올리면 다음 경지의 경험치만큼 씁니다' + (nx ? " (" + esc(nx) + " " + cost + "점)." : ".") + "</p>" +
     '<div class="xp-row">' + EXP_QUICK.map(function (q, i) { return '<button class="btn small" type="button" data-xq="' + i + '">' + (q[0] > 0 ? "+" : "") + q[0] + " " + q[1] + "</button>"; }).join("") +
     '<span class="xp-custom"><input type="number" id="b-xpn" step="1" aria-label="경험치 수" placeholder="±"><input id="b-xpw" maxlength="40" aria-label="사유" placeholder="사유(선택)"><button class="btn small" type="button" id="b-xpadd">기록</button></span></div>' +
+    soHtml(c, nx, cost) +
     (nx ? '<div><button class="btn small primary" type="button" id="b-lvup"' + (c.exp >= cost ? "" : " disabled") + ">" + esc(nx) + "(으)로 경지 올리기 · " + cost + "점 사용</button></div>" : '<p class="hint">이미 가장 높은 경지예요.</p>') +
     ((c.expLog || []).length ? '<ul class="xplog">' + c.expLog.slice(-8).reverse().map(function (x, i) {
       var idx = c.expLog.length - 1 - i;
       return "<li><b>" + (x.n > 0 ? "+" : "") + x.n + "</b> " + esc(x.why || "") + ' <span class="hint">' + esc(fmtDate(x.at)) + '</span> <button type="button" class="linkbtn" data-xdel="' + idx + '" aria-label="이 기록 지우기">지우기</button></li>';
     }).join("") + "</ul>" : "") + "</section>";
 }
+function soHtml(c, nx, cost) {
+  if (!nx) return "";
+  var half = Math.ceil(cost / 2), opts = soOpts(c.lv), got = SO_KEYS.filter(function (k) { return k[0] === c.so; })[0];
+  if (got) return '<p class="hint">소성: 다음 경지의 <b>' + esc(got[1]) + " 1</b>을 미리 받았어요. 경지를 올리면 이미 받은 것으로 칩니다. " + '<button type="button" class="linkbtn" id="b-sox">되돌리기</button></p>';
+  if ((c.exp || 0) < half) return '<p class="hint">소성: 경험치 ' + half + "점(" + esc(nx) + " 비용의 절반)을 모으면 야영 때 " + esc(nx) + "에서 늘어나는 것 하나를 미리 받아요.</p>";
+  return '<div class="xp-row"><span class="hint">소성(야영 때, 경험치는 쓰지 않음):</span>' + opts.map(function (k) { return '<button class="btn small" type="button" data-so="' + k[0] + '">' + esc(k[1]) + " +1</button>"; }).join("") + "</div>";
+}
 function bindExp(c, rerender) {
+  [].forEach.call(document.querySelectorAll("[data-so]"), function (b) { b.onclick = function () { c.so = b.dataset.so; c.expLog = (c.expLog || []).concat([{ n: 0, why: "소성 — " + b.textContent, at: new Date().toISOString() }]).slice(-60); rerender(); }; });
+  var sox = $("#b-sox"); if (sox) sox.onclick = function () { c.so = ""; rerender(); };
   function add(n, why) { n = Math.round(Number(n) || 0); if (!n) return; c.exp = (c.exp || 0) + n; c.expLog = (c.expLog || []).concat([{ n: n, why: why || "", at: new Date().toISOString() }]).slice(-60); rerender(); }
   [].forEach.call(document.querySelectorAll("[data-xq]"), function (b) { b.onclick = function () { var q = EXP_QUICK[b.dataset.xq]; add(q[0], q[1]); }; });
   var ad = $("#b-xpadd"); if (ad) ad.onclick = function () { add($("#b-xpn").value, $("#b-xpw").value.trim() || "직접 기록"); };
   var up = $("#b-lvup"); if (up) up.onclick = function () {
     var nx = nextLv(c.lv); if (!nx) return; var cost = LIMITS[nx].exp; if ((c.exp || 0) < cost) return;
-    c.exp -= cost; c.expLog = (c.expLog || []).concat([{ n: -cost, why: nx + "(으)로 경지 상승", at: new Date().toISOString() }]); c.lv = nx;
+    c.exp -= cost; c.expLog = (c.expLog || []).concat([{ n: -cost, why: nx + "(으)로 경지 상승", at: new Date().toISOString() }]); c.lv = nx; c.so = "";
     rerender(); toast(nx + "에 올랐어요. 늘어난 특기·무공·배경·오의를 채우세요");
   };
   [].forEach.call(document.querySelectorAll("[data-xdel]"), function (b) {
@@ -2128,7 +2192,7 @@ function exportToSheet(c, btn) {
       var grid = payloadOf(res).values || [];
       var skillGrid = grid.map(function (row) { return (row || []).map(function (cell, ci) { return ci % 4 === 0 ? (c.skills.indexOf(String((row || [])[ci + 1] || "")) >= 0) : null; }); });
       while (skillGrid.length < 11) skillGrid.push([]);
-      var L = LIMITS[c.lv];
+      var L = limOf(c);
       var mg = c.mg.slice(0, 11), mgCol = [];
       for (var i = 0; i < 11; i++) { mgCol.push([mg[i] || ""]); mgCol.push([null]); }
       mgCol.pop();

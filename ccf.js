@@ -81,7 +81,9 @@
       (c.alias ? "[" + c.alias + "] " : "") + (c.school || "문파 미정") + " · " + c.lv,
       "특기: " + ((c.skills || []).map(function (s) { return "《" + s + "》"; }).join(" ") || "—"),
       (c.bg || []).length ? "배경: " + c.bg.map(bare).join(", ") : "",
-      it.length ? "보급품: " + it.map(function (n) { return bare(n) + "×" + c.items[n]; }).join(", ") : ""
+      it.length ? "보급품: " + it.map(function (n) { return bare(n) + "×" + c.items[n]; }).join(", ") : "",
+      c.ilj ? "일절: " + c.ilj : "",
+      (c.yeon || []).length ? "연: " + c.yeon.map(function (y) { return (y.n || "?") + "(" + (y.k || "긍정") + " " + (Number(y.p) || 1) + ")"; }).join(", ") : ""
     ].filter(Boolean).join("\n");
     return { kind: "character", data: {
       name: c.name || "이름 없는 협객", memo: memo, initiative: 0, externalUrl: location.href.split("#")[0],

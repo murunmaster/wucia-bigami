@@ -602,6 +602,12 @@
       if (!this.quiet) this.say("숨통을 끊겠다고 선언한다", "dim");
       var r = d6(); if (r === 1 && f.flags.rr) { r = d6(); }
       if (r === 1) { f.dead = true; this.say(f.name + " 탈락 — 흑관문 1. 사망", "dead"); }
+      else if (r === 6 && !f.used.sjg) { /* 사중구활: 생명력 1로 일어난다(세션에 한 번) */
+        f.used.sjg = 1; f.out = false; f.dying = false;
+        var sl = FIELDS.filter(function (x) { return f.lost[x]; }); if (f.pool != null && !sl.length) f.pool = 1; else if (sl.length) delete f.lost[sl[Math.floor(Math.random() * sl.length)]];
+        f.buffs.push({ key: "ha", v: 1, left: 2 });
+        this.say(f.name + " — 흑관문 6. 사중구활! 생명력 1로 일어난다 (다음 라운드 끝까지 유리점 1)", "og");
+      }
       else this.say(f.name + " 탈락 — 흑관문 " + r + ". 살아남는다", "out");
     } else this.say(f.name + " 탈락", "out");
   };
@@ -951,7 +957,10 @@
     if (r.ok && s.cl.effs.some(function (e) { return e.key === "geori"; })) { if (f._lg !== s.n) f.R.sm = true; f._lg = s.n; } /* 해동 굿거리: 앞 거리와 다르면 신명 */
     return r.ok;
   };
-  B.budget = function (f) { return f.pow + this.mod(f, "cl") - f.spent + (f.bankNow || 0); };
+  /* 격전(룰북 '전투'): 2라운드부터 1, 라운드마다 +1, 3까지. PC 편(갑, side 0)만 코스트 한계에 더한다 */
+  B.escN = function () { return RULES.esc === false || this.round < 2 ? 0 : Math.min(3, this.round - 1); };
+  B.escOf = function (f) { return f && f.side === 0 ? this.escN() : 0; };
+  B.budget = function (f) { return f.pow + this.mod(f, "cl") + this.escOf(f) - f.spent + (f.bankNow || 0); };
   B.supsFor = function (f, trig, foe, atk) {
     var self = this;
     if (hasBuff(f, "nosup") || f.st["빙결"] || f.stun) return [];
@@ -1088,7 +1097,7 @@
     if (!live.length) { f.spent += a.cost + this.mod(f, "cost"); this.markAtk(f, a); return; }
     /* 명중 */
     var main0 = live[0];
-    var adv = this.mod(f, "ha", main0, a, extraCl, true);
+    var adv = this.mod(f, "ha", main0, a, extraCl, true) + (this.escOf(f) >= 2 ? 1 : 0); /* 격전 2 이상: 명중 유리점 1 */
     main0.buffs.forEach(function (b) { if (b.key === "exp") { adv += b.v; if (b.uses) { b.uses--; if (b.uses <= 0) b.left = 0; } } });
     main0.buffs.forEach(function (b) { if (b.key === "markha" && b.src === f.id) adv += b.v; });
     adv -= this.mod(main0, "hd", f, a, null, true) + (main0._preHd || 0); main0._preHd = 0;
@@ -1315,7 +1324,7 @@
   B.aiPlan = function (f, pow, fromPos) {
     var foes = this.foes(f), self = this, best = null, P0 = f.pos;
     if (hasBuff(f, "noatk")) return null;
-    var budget = pow + this.mod(f, "cl") + (f.bankNow || 0);
+    var budget = pow + this.mod(f, "cl") + this.escOf(f) + (f.bankNow || 0);
     f.attacks.forEach(function (a) {
       var cost = a.cost + self.mod(f, "cost");
       if (cost > budget) return;
@@ -1759,6 +1768,7 @@
     return '<div class="sim-opts">' + (F ? '<label>지형 <select id="so-m"><option value="">없음(빈 판)</option>' + F.sets.map(function (s) { return '<option value="' + s.id + '"' + (s.id === UI.fmap ? " selected" : "") + ">" + esc(s.n) + "</option>"; }).join("") + "</select></label>" : "") + '<label>전장 <select id="so-t">' + TERRAIN.concat(["무작위"]).map(function (t) { return "<option" + (t === UI.terrain ? " selected" : "") + ">" + t + "</option>"; }).join("") + "</select></label>" +
       '<label>최대 라운드 <input id="so-r" type="number" min="3" max="30" value="' + UI.rounds + '"></label>' +
       '<label><input id="so-k" type="checkbox"' + (RULES.killDeclare ? " checked" : "") + '> 적이 숨통 끊기를 선언 (PC가 쓰러지면 흑관문)</label>' +
+      '<label><input id="so-esc" type="checkbox"' + (RULES.esc !== false ? " checked" : "") + '> 격전 (2라운드부터 갑 편 코스트 한계 +1, 라운드마다 +1, 3까지 · 격전 2부터 공격 명중 유리점 1)</label>' +
       (UI.mode === "bal" ? '<label>반복 <select id="so-n">' + [100, 300, 1000].map(function (n) { return "<option" + (n === UI.times ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select>판</label>" : "") + "</div>";
   }
   function balHtml() {
@@ -1872,7 +1882,7 @@
     var ctl = "";
     if (P.done) ctl = '<p><b>' + (b.winner === 0 ? "이겼습니다" : b.winner === 1 ? "졌습니다" : "승부가 나지 않았습니다") + '</b></p><div class="sheet-actions"><button class="btn primary" type="button" id="sp-again">다시 하기</button></div>';
     else if (!w) ctl = '<p class="hint">상대가 움직이는 중…</p>';
-    else if (w.kind === "pow") ctl = "<p><b>" + b.round + "라운드 · 공력을 정하세요</b> " + '<span class="hint">높을수록 먼저 움직이고, 그만큼 이동·코스트 한계. 판정이 공력보다 낮으면 주화입마.</span></p><div class="sim-pow">' + [1, 2, 3, 4, 5, 6].map(function (p) { return '<button class="btn" type="button" data-pow="' + p + '">' + p + "</button>"; }).join("") + "</div>";
+    else if (w.kind === "pow") ctl = "<p><b>" + b.round + "라운드 · 공력을 정하세요</b> " + (b.escOf(me) ? "<b>격전 " + b.escOf(me) + "(코스트 한계 +" + b.escOf(me) + (b.escOf(me) >= 2 ? ", 공격 명중 유리점 1" : "") + ")</b> " : "") + '<span class="hint">높을수록 먼저 움직이고, 그만큼 이동·코스트 한계. 판정이 공력보다 낮으면 주화입마.</span></p><div class="sim-pow">' + [1, 2, 3, 4, 5, 6].map(function (p) { return '<button class="btn" type="button" data-pow="' + p + '">' + p + "</button>"; }).join("") + "</div>";
     else if (w.kind === "move") ctl = "<p><b>이동</b> — 밝은 칸을 누르세요 (" + b.moveSteps(me) + '칸까지). <span class="hint">무공 간격에서 대각선은 1.5칸이라, 간격 1 무공은 옆으로 붙어야 닿아요.</span></p><div class="sheet-actions"><button class="btn small" type="button" id="sp-stay">제자리</button></div>';
     else if (w.kind === "guard") ctl = "<p><b>" + esc(w.data.src.name) + "</b>의 " + esc(w.data.a.name) + " — 대미지 " + w.data.dmg + ". 방어 오의를 쓸까요?</p><div class=\"sheet-actions\">" + w.data.gs.map(function (o, i) { return '<button class="btn small" type="button" data-gd="' + i + '">「' + esc(o.name) + "」 " + esc(o.form) + "</button>"; }).join("") + '<button class="btn small" type="button" data-gd="-1">맞는다</button></div>';
     else if (w.kind === "turn") {
@@ -1938,6 +1948,7 @@
     var fm = $("#so-m"); if (fm) fm.onchange = function () { UI.fmap = fm.value; };
     var t = $("#so-t"); if (t) t.onchange = function () { UI.terrain = t.value; saveSides(); };
     var kd = $("#so-k"); if (kd) kd.onchange = function () { RULES.killDeclare = kd.checked; };
+    var ke = $("#so-esc"); if (ke) ke.onchange = function () { RULES.esc = ke.checked; };
     var r = $("#so-r"); if (r) r.onchange = function () { UI.rounds = Math.max(3, Math.min(30, Number(r.value) || 15)); saveSides(); };
     var n = $("#so-n"); if (n) n.onchange = function () { UI.times = Number(n.value); saveSides(); };
     view.querySelectorAll("[data-sadd]").forEach(function (b) {
