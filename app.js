@@ -119,6 +119,22 @@ var ROUTES = Object.keys(SITE.nav).filter(function (k) { return !(STANDALONE && 
 var RULE_SUBS = ["mugong", "background", "items", "mods"];
 var NAV_ROUTES = ROUTES.filter(function (k) { return RULE_SUBS.indexOf(k) < 0 && k !== "gm"; });
 function topRoute(h) { return RULE_SUBS.indexOf(h) >= 0 ? "rules" : h; }
+/* 북두칠성: 산문 제목 옆. 남은 별만 빛나고 꺼진 별은 빈 고리로 남는다(율령 '북두칠성'). 별을 끌 때는 NORTH_LIT만 고친다 */
+var NORTH_LIT = 6;
+var NORTH = [["천추", "天樞", 14, 10], ["천선", "天璇", 44, 20], ["천기", "天璣", 46, 52], ["천권", "天權", 18, 46], ["옥형", "玉衡", 22, 84], ["개양", "開陽", 28, 118], ["요광", "搖光", 40, 154]];
+function northHtml() {
+  var lit = Math.max(0, Math.min(7, window.WX_NORTH_LIT == null ? NORTH_LIT : window.WX_NORTH_LIT));
+  var path = "M" + [0, 1, 2, 3, 0].map(function (i) { return NORTH[i][2] + " " + NORTH[i][3]; }).join(" L") + " M" + [3, 4, 5, 6].map(function (i) { return NORTH[i][2] + " " + NORTH[i][3]; }).join(" L");
+  var stars = NORTH.map(function (st, i) {
+    var on = i < lit, x = st[2], y = st[3];
+    return '<g class="nd-star' + (on ? " on" : " off") + '" style="--d:' + (i * 0.35).toFixed(2) + "s;--t:" + (2.6 + (i % 3) * 0.9).toFixed(1) + 's"><title>' + st[0] + "(" + st[1] + ")" + (on ? "" : " — 꺼졌다") + "</title>" +
+      (on ? '<circle class="nd-glow" cx="' + x + '" cy="' + y + '" r="8"/><path class="nd-ray" d="M' + x + " " + (y - 6.5) + " L" + x + " " + (y + 6.5) + " M" + (x - 6.5) + " " + y + " L" + (x + 6.5) + " " + y + '"/><circle class="nd-core" cx="' + x + '" cy="' + y + '" r="2.8"/>'
+        : '<circle class="nd-dead" cx="' + x + '" cy="' + y + '" r="3"/>') + "</g>";
+  }).join("");
+  return '<figure class="north" role="img" aria-label="북두칠성 — 일곱 별 가운데 ' + lit + '개가 남았다"><svg viewBox="0 0 60 176" aria-hidden="true"><path class="nd-line" d="' + path + '"/>' + stars +
+    '<g class="nd-mars"><title>마성(魔星)</title><circle class="nd-mglow" cx="52" cy="168" r="6"/><circle class="nd-mcore" cx="52" cy="168" r="2"/></g></svg>' +
+    '<figcaption>北斗 ' + "一二三四五六七".charAt(lit - 1) + "</figcaption></figure>";
+}
 function sealHtml(cls) { return '<span class="seal ' + (cls || "") + '" aria-hidden="true"><span>' + esc(SITE.seal) + "</span></span>"; }
 var app = document.getElementById("app");
 app.innerHTML =
@@ -228,7 +244,7 @@ function renderHome() {
     '<section class="hero" aria-label="' + esc(SITE.nav.home[0]) + '">' + mountains() +
     '<div class="blade" aria-hidden="true"></div>' +
     '<div class="hero-text"><p class="tagline">' + esc(SITE.tagline[0]) + "　<em>" + esc(SITE.tagline[1]) + "</em></p>" +
-    "<h1>" + esc(SITE.name) + "</h1>" + sealHtml("hero-seal") + "</div>" +
+    "<h1>" + esc(SITE.name) + "</h1>" + sealHtml("hero-seal") + northHtml() + "</div>" +
     '<button class="down" type="button" id="down" aria-label="아래로">' +
     '<svg viewBox="0 0 26 54" aria-hidden="true"><path d="M13 2 C 12 14, 15 26, 13 46" stroke-width="2.4"/><path d="M5 38 C 9 42, 11 45, 13 50 C 15 45, 18 41, 22 37" stroke-width="1.8"/></svg>하산</button></section>' +
     '<section class="chapter" id="sect-intro"><h2 class="reveal">門派<small>문파</small></h2><div>' +

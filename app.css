@@ -934,3 +934,29 @@ mark.lore-gm{background:rgba(180,40,40,.13);color:inherit;border-radius:3px;padd
   .lore-doc td, .lore-doc th { padding: 6px 8px; }
   .lore-doc table { font-size: .86rem; }
 }
+
+/* 북두칠성 (산문 제목 옆) */
+.hero .north { margin: 0 0 0 calc(-1 * clamp(4px, 3vw, 40px)); align-self: flex-start; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 2px; }
+.hero .north svg { width: clamp(52px, 8vw, 84px); height: auto; overflow: visible; }
+.hero .north figcaption { font-family: var(--f-display); font-size: .78rem; letter-spacing: .3em; color: var(--ink-soft); writing-mode: vertical-rl; }
+.north .nd-line { fill: none; stroke: var(--ink-soft); stroke-width: .5; stroke-dasharray: 1.5 3; opacity: .55; }
+.north .nd-core { fill: var(--gold-dull); }
+.north .nd-glow { fill: var(--gold-dull); opacity: .18; }
+.north .nd-ray { stroke: var(--gold-dull); stroke-width: .7; stroke-linecap: round; opacity: .55; }
+.north .nd-dead { fill: none; stroke: var(--ink-soft); stroke-width: .9; stroke-dasharray: 1.6 1.4; }
+.north .nd-mcore { fill: var(--cinnabar); }
+.north .nd-mglow { fill: var(--cinnabar); opacity: .2; }
+.north .nd-star, .north .nd-ray, .north .nd-glow { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .north .nd-star.on { opacity: 0; animation: nd-in .9s ease-out var(--d) forwards; }
+  .north .nd-star.on .nd-glow { animation: nd-tw var(--t) ease-in-out calc(var(--d) + .9s) infinite; }
+  .north .nd-star.on .nd-ray { animation: nd-ray var(--t) ease-in-out calc(var(--d) + .9s) infinite; }
+  .north .nd-star.off { opacity: 0; animation: nd-off 1.6s ease-out 2.6s forwards; }
+  .north .nd-mglow { transform-box: fill-box; transform-origin: center; animation: nd-mars 4.8s ease-in-out infinite; }
+}
+@keyframes nd-in { 0% { opacity: 0; } 60% { opacity: 1; } 100% { opacity: 1; } }
+@keyframes nd-tw { 0%, 100% { opacity: .14; transform: scale(.85); } 50% { opacity: .4; transform: scale(1.25); } }
+@keyframes nd-ray { 0%, 100% { opacity: .25; transform: scale(.7) rotate(0deg); } 50% { opacity: .9; transform: scale(1.1) rotate(45deg); } }
+@keyframes nd-off { 0% { opacity: 0; } 40% { opacity: 1; } 100% { opacity: .75; } }
+@keyframes nd-mars { 0%, 100% { opacity: .12; transform: scale(.8); } 50% { opacity: .38; transform: scale(1.4); } }
+@media (max-width: 600px) { .hero .north svg { width: 40px; } .hero .north { margin-left: 0; } }
