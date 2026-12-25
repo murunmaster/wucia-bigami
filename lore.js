@@ -48,70 +48,8 @@
   }
   function wrapTables(el) { [].forEach.call(el.querySelectorAll("table"), function (t) { if (t.parentNode.classList.contains("tablewrap")) return; var w = document.createElement("div"); w.className = "tablewrap"; t.parentNode.insertBefore(w, t); w.appendChild(t); }); }
 
-  var MODES = [["now", "지금의 강호"], ["era", "시대별"], ["sect", "문파별"], ["topic", "이야기"]];
-  function parse(full) {
-    var m = /^lore(?:-(now|era|sect|topic)(?:-(.+))?)?$/.exec(full) || [];
-    var mode = m[1] || "era", key = m[2] ? decodeURIComponent(m[2]) : "";
-    return { mode: mode, key: key };
-  }
-  function toc(mode, key) {
-    if (mode === "now") return L.now.map(function (e) { return '<div class="toc-page' + (e.k === key ? " on" : "") + '"><a href="#lore-now-' + slug(e.k) + '"' + (e.k === key ? ' aria-current="page"' : "") + ">" + esc(e.k) + "</a></div>"; }).join("");
-    if (mode === "era") return L.eras.map(function (e, i) { return '<div class="toc-page' + (e.k === key ? " on" : "") + '"><a href="#lore-era-' + slug(e.k) + '"' + (e.k === key ? ' aria-current="page"' : "") + ">" + esc(e.k) + (e.when ? ' <small class="lore-when">' + esc(e.when) + "</small>" : "") + "</a></div>"; }).join("");
-    if (mode === "sect") return L.groups.map(function (g) {
-      return '<div class="toc-group"><div class="lbl">' + esc(g.k) + "</div>" + g.sects.map(function (s) { return '<div class="toc-page' + (s === key ? " on" : "") + '"><a href="#lore-sect-' + slug(s) + '"' + (s === key ? ' aria-current="page"' : "") + ">" + esc(s) + "</a></div>"; }).join("") + "</div>";
-    }).join("");
-    var gk = null, out = "";
-    L.topics.filter(function (t) { return !t.gm || OWNER; }).forEach(function (t) {
-      if (t.grp && t.grp !== gk) { if (gk !== null) out += "</div>"; gk = t.grp; out += '<div class="toc-group"><div class="lbl">' + esc(gk) + "</div>"; }
-      out += '<div class="toc-page' + (t.k === key ? " on" : "") + '"><a href="#lore-topic-' + slug(t.k) + '"' + (t.k === key ? ' aria-current="page"' : "") + ">" + esc(t.k) + (t.gm ? " 🔒" : "") + "</a></div>";
-    });
-    return out + (gk !== null ? "</div>" : "");
-  }
-  function list(mode) {
-    if (mode === "now") return L.now.map(function (e) { return e.k; });
-    if (mode === "era") return L.eras.map(function (e) { return e.k; });
-    if (mode === "sect") { var a = []; L.groups.forEach(function (g) { a = a.concat(g.sects); }); return a; }
-    return L.topics.filter(function (t) { return !t.gm || OWNER; }).map(function (t) { return t.k; });
-  }
-  function body(mode, key) {
-    if (mode === "now") {
-      var nw = L.now.filter(function (x) { return x.k === key; })[0];
-      return { head: '<div class="lbl">지금의 강호 · 마도천하 7년</div><h1>' + esc(nw.k) + "</h1>", md: nw.md };
-    }
-    if (mode === "era") {
-      var e = L.eras.filter(function (x) { return x.k === key; })[0];
-      return { head: '<div class="lbl">시대' + (e.when ? " · " + esc(e.when) : "") + "</div><h1>" + esc(e.k) + "</h1>", md: e.md };
-    }
-    if (mode === "sect") {
-      var s = L.sects[key], g = L.groups.filter(function (x) { return x.k === s.g; })[0];
-      return { head: '<div class="lbl"><a href="#lore-sect-' + slug(g.sects[0]) + '">' + esc(s.g) + "</a></div><h1>" + esc(key) + (s.han ? ' <span class="han">' + esc(s.han) + "</span>" : "") + "</h1>" +
-        (g && g.d ? '<details class="lore-grp"><summary>' + esc(g.k) + "이란</summary>" + md2html(g.d) + "</details>" : ""), md: s.md };
-    }
-    var t = L.topics.filter(function (x) { return x.k === key; })[0];
-    return { head: '<div class="lbl">이야기' + (t.grp ? " · " + esc(t.grp) : "") + "</div><h1>" + esc(t.k) + "</h1>", md: t.md };
-  }
-  var GHAN = { "오대문파": "五大門派", "오대세가": "五大世家", "정사지간": "正邪之間", "사도오천": "邪道五天", "천마신교": "天魔神敎", "세외": "世外", "실전문파": "失傳門派" };
-  function firstLine(md) { var m = /^>\s*(.+)$/m.exec(md || ""); return m ? m[1].replace(/[*_]/g, "") : ""; }
-  function firstSentence(t) { t = String(t || "").split("\n\n")[0].replace(/\*\*/g, ""); var m = /^(.+?[다.])(\s|$)/.exec(t); return m ? m[1] : t; }
-  function intro() {
-    var gs = L.groups.map(function (g) {
-      var d = firstSentence(g.d);
-      return '<section class="lt-g"><h3>' + esc(g.k) + (GHAN[g.k] ? '<span class="han">' + GHAN[g.k] + "</span>" : "") + "</h3>" + (d && !/^\*\*/.test(g.d) ? '<p class="lt-gd">' + esc(d) + "</p>" : "") +
-        '<p class="lt-gs">' + g.sects.map(function (s) { return '<a href="#lore-sect-' + slug(s) + '">' + esc(s) + "</a>"; }).join('<i aria-hidden="true">·</i>') + "</p></section>";
-    }).join("");
-    var es = L.eras.map(function (e) {
-      return '<li><a href="#lore-era-' + slug(e.k) + '"><span class="lt-ew">' + esc(e.when || "") + '</span><span class="lt-en">' + esc(e.k) + '</span><span class="lt-el">' + esc(firstLine(e.md)) + "</span></a></li>";
-    }).join("");
-    var ns = L.now.map(function (e) { return '<a href="#lore-now-' + slug(e.k) + '">' + esc(e.k) + "</a>"; }).join('<i aria-hidden="true">·</i>');
-    return '<div class="doc rich lore-intro"><p class="lt-preface">마도천하 원년은 1465년이다. 천마가 등선한 해이자, 사흘 동안 검은 비가 내린 해다. 이 책은 그 전과 뒤의 강호를 시대별로, 문파별로 적는다.</p>' +
-      '<h2>지금의 강호</h2><section class="lt-g lt-now"><h3>마도천하 7년<span class="han">魔道天下</span></h3><p class="lt-gd">천마가 하늘에 선 지 일곱 해. 출도하는 여러분이 서는 오늘의 세상이다.</p><p class="lt-gs">' + ns + "</p></section>" +
-      '<h2>일곱 갈래</h2><div class="lt-groups">' + gs + "</div>" +
-      '<h2>열 개의 시대</h2><ol class="lt-eras">' + es + "</ol>" +
-      '<h2>연대의 기준</h2>' + md2html(L.basis) + "</div>";
-  }
   /* 렌더 뒤 꾸밈: 제사·속성 표·훅 표·흔적·열전 머리·주석·장 차례 */
-  function decorate(root) {
-    var art = root.querySelector("#lore-doc"); if (!art) return;
+  function decorate(art) {
     var first = art.firstElementChild;
     if (first && first.tagName === "BLOCKQUOTE") first.classList.add("lt-epi");
     [].forEach.call(art.querySelectorAll("table"), function (t) {
@@ -129,40 +67,9 @@
         if (/^<em>[^<]+<\/em>$/.test(h.trim())) p.classList.add("lt-note");
       }
     });
-    var hs = [].filter.call(art.querySelectorAll("h2"), function (x) { return x.textContent.trim(); });
-    hs.forEach(function (x, i) { x.id = "lt-s" + i; });
-    if (hs.length >= 3) {
-      var nav = document.createElement("nav"); nav.className = "lt-chap"; nav.setAttribute("aria-label", "이 장의 차례");
-      nav.innerHTML = '<span class="lbl">차례</span>' + hs.map(function (x, i) { return '<a href="#" data-lts="' + i + '">' + esc(x.textContent.replace(/\s*🔒\s*/g, "").trim()) + "</a>"; }).join("");
-      var after = art.querySelector(".lt-epi"); if (after) after.after(nav); else art.prepend(nav);
-      nav.onclick = function (ev) { var a = ev.target.closest("[data-lts]"); if (!a) return; ev.preventDefault(); var t = document.getElementById("lt-s" + a.dataset.lts); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); };
-    }
   }
-  function render(full, view) {
-    last = [full, view];
-    var p = parse(full), keys = list(p.mode);
-    if (p.key && keys.indexOf(p.key) < 0) p.key = "";
-    var subtabs = '<nav class="subtabs" aria-label="세계관 보기">' + MODES.map(function (m) {
-      var k0 = list(m[0])[0];
-      return '<a href="#lore-' + m[0] + (m[0] === "era" ? "" : "-" + slug(k0)) + '"' + (p.mode === m[0] ? ' aria-current="page"' : "") + ">" + m[1] + "</a>";
-    }).join("") + "</nav>";
-    var main;
-    if (!p.key && p.mode === "era") main = '<div class="page-head"><div class="lbl">세계관 · 世界觀</div><h1>강호사</h1></div>' + subtabs + intro();
-    else {
-      if (!p.key) p.key = keys[0];
-      var b = body(p.mode, p.key), at = keys.indexOf(p.key), pv = keys[at - 1], nx = keys[at + 1];
-      function href(k) { return "#lore-" + p.mode + "-" + slug(k); }
-      main = '<div class="page-head">' + b.head + "</div>" + subtabs + '<article class="doc rich lore-doc" id="lore-doc">' + md2html(b.md) + "</article>" +
-        '<nav class="pager">' + (pv ? '<a href="' + href(pv) + '"><span class="lbl">이전</span>' + esc(pv) + "</a>" : "<span></span>") + (nx ? '<a class="next" href="' + href(nx) + '"><span class="lbl">다음</span>' + esc(nx) + "</a>" : "<span></span>") + "</nav>";
-    }
-    var sel = '<select class="toc-select" id="lore-sel" aria-label="세계관 항목">' + (p.mode === "era" ? '<option value="lore">처음</option>' : "") + keys.map(function (k) { return '<option value="lore-' + p.mode + "-" + slug(k) + '"' + (k === p.key ? " selected" : "") + ">" + esc(k) + "</option>"; }).join("") + "</select>";
-    view.innerHTML = '<div class="rules lore-tab"><nav class="toc" aria-label="세계관 목차">' + (p.mode === "era" ? '<div class="toc-page' + (!p.key ? " on" : "") + '"><a href="#lore">처음 — 강호사</a></div>' : "") + toc(p.mode, p.key) + '</nav><div style="min-width:0">' + sel + main + "</div></div>";
-    wrapTables(view);
-    decorate(view);
-    var s = view.querySelector("#lore-sel"); if (s) s.onchange = function (ev) { location.hash = ev.target.value; };
-  }
-  function rerender() { if (last) render(last[0], last[1]); }
-  window.renderLore = function (full, view) { render(full, view || document.getElementById("view")); };
+  function rerender() { if (window.renderLore && window.renderLore.last) window.renderLore.apply(null, window.renderLore.last); }
+  window.WX_LOREKIT = { md: md2html, filter: gmFilter, owner: function () { return OWNER; }, decorate: decorate, wrap: wrapTables, esc: esc };
 })();
 /* 29차 실전문파 편입 */
 (function () {
