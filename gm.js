@@ -11,7 +11,30 @@
   var OPEN_KEY = "8430c8fb1398196e6ddaf919";   /* 서고 자료가 든 저장소 이름 */
   var IS_OWNER = false;
   /* app.js가 편집 권한을 확인하면 부른다 */
-  window.gmOwner = function () { IS_OWNER = true; var db = window.WX_GM_DB; if (db && !DB) { gmStart(db, OPEN_KEY); if (onGm()) window.renderGM(); } };
+  window.gmOwner = function () { IS_OWNER = true; var db = window.WX_GM_DB; if (db && !DB) { gmStart(db, OPEN_KEY); if (onGm()) window.renderGM(); } loadPack(db); };
+  /* ── GM 꾸러미: 세계관의 온 글, 던전 속, 에너미 목록, 서고에 넣을 NPC·기보 ──
+     공개 저장소에는 두지 않는다. GitHub 사이트는 주인장만 읽는 저장소 gmpack에서(조각 { i, n, t }),
+     Claude 사이트는 gmpack.js(window.WX_GM_PACK)에서 읽는다. */
+  var packState = "";
+  function applyPack(p) {
+    if (!p || packState === "ok") return; packState = "ok";
+    if (p.lore && window.WX_LORE) { Object.keys(p.lore).forEach(function (k) { WX_LORE[k] = p.lore[k]; }); if (window.WX_LOREKIT && WX_LOREKIT.rerender) WX_LOREKIT.rerender(); }
+    window.WX_DG_SEED = p.dg || {}; if (window.WX_DG && WX_DG.load) WX_DG.load(window.WX_DG_SEED);
+    window.WX_EN_SEED = p.en || []; if (window.WX_ENEMY && WX_ENEMY.load) WX_ENEMY.load(window.WX_EN_SEED);
+    window.WX_NPC_ADD = p.npc; window.WX_GIBO_ADD = p.gibo; window.WX_GIBO_D = p.gibod; window.WX_GIBO_DV = p.gibodv;
+    if (DB) { if (GM.giboReady) { migrateGiboD(); addSeedGibo(); } if (GM.npcReady) addSeedNpcs(); if (window.WX_DG) WX_DG.sync(dgCtx()); }
+    if (onGm()) window.renderGM();
+  }
+  function loadPack(db) {
+    if (window.WX_GM_PACK) { applyPack(window.WX_GM_PACK); return; }
+    if (packState || !db) return; packState = "loading";
+    db.collection("gmpack").get().then(function (s) {
+      var a = s.docs.map(function (d) { return d.data(); }).filter(function (d) { return typeof d.t === "string"; }).sort(function (x, y) { return x.i - y.i; });
+      if (!a.length || a.length !== a[0].n) { packState = "none"; if (onGm()) window.renderGM(); return; }
+      applyPack(JSON.parse(a.map(function (d) { return d.t; }).join("")));
+    }).catch(function (x) { packState = "none"; console.warn("gmpack", x); if (onGm()) window.renderGM(); });
+  }
+  function packNote() { return packState === "none" ? '<p class="gm-warn" role="status">GM 꾸러미가 아직 없어요. 화면 위 \'자료 가져오기\'로 gmpack 파일을 한 번 넣으면 던전 속, 에너미 목록, 세계관의 GM 글이 나타납니다.</p>' : ""; }
   function mayOpen() { return !LOCKED || IS_OWNER; }
   function sha(text) {
     var buf = new TextEncoder().encode(text);
@@ -105,7 +128,7 @@
     });
     if (n0 && window.toast) toast("서고 NPC " + n0 + "명의 시트를 새 오의 형태·무공 이름으로 옮겼어요");
   }
-  /* endata.js(WX_NPC_ADD)의 NPC를 서고에 넣는다. 이름 바꾸기와, 같은 id·이름이 없는 것만 더하기. 한 번 넣은 뒤 지운 것은 다시 넣지 않는다 */
+  /* GM 꾸러미(WX_NPC_ADD)의 NPC를 서고에 넣는다. 이름 바꾸기와, 같은 id·이름이 없는 것만 더하기. 한 번 넣은 뒤 지운 것은 다시 넣지 않는다 */
   var seedDone = false;
   function addSeedNpcs() {
     var A = window.WX_NPC_ADD; if (seedDone || !A || !DB) return; seedDone = true;
@@ -124,6 +147,10 @@
     });
     (A.memo || []).forEach(function (m) {
       GM.npc.forEach(function (n) { if (n.n === m.n && (!m.id || n.id === m.id) && String(n.memo || "").indexOf(m.key) < 0) { col.doc(n.id).update({ memo: ((n.memo || "") + " " + m.add).trim() }).catch(function () { }); } });
+    });
+    /* 글 고치기: 옛 문구가 남아 있으면 새 문구로 바꾼다 */
+    (A.fix || []).forEach(function (m) {
+      GM.npc.forEach(function (n) { var v = String(n[m.f] || ""); if (n.n === m.n && v.indexOf(m.from) >= 0) { var u = {}; u[m.f] = v.split(m.from).join(m.to); col.doc(n.id).update(u).catch(function () { }); } });
     });
     try { localStorage.setItem(mk, JSON.stringify(done)); } catch (x) { }
     if (n0 && window.toast) toast("강호사 NPC " + n0 + "명을 서고에 넣었어요");
@@ -205,7 +232,7 @@
       return;
     }
     view.innerHTML = '<header class="view-head"><h1>GM 서고<span class="han">書庫</span></h1><p>기보의 자리와 상태, NPC, 던전을 관리합니다. 서고를 연 브라우저 탭에서는 강호도의 구역을 누르면 그곳에 둔 기보와 NPC도 함께 보입니다. </p></header>' +
-      '<nav class="subtabs gm-tabs" id="gm-tabs" aria-label="GM 서고 분류"></nav><div id="gm-body"></div>';
+      '<nav class="subtabs gm-tabs" id="gm-tabs" aria-label="GM 서고 분류"></nav>' + packNote() + '<div id="gm-body"></div>';
     if (q("#gm-lockbtn")) q("#gm-lockbtn").onclick = function () { ssSet(""); location.reload(); };
     q("#gm-tabs").addEventListener("click", function (ev) { var a = ev.target.closest("[data-tab]"); if (!a) return; ev.preventDefault(); GM.tab = a.dataset.tab; GM.open = ""; drawBody(); });
     var body = q("#gm-body");

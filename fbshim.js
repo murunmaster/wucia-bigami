@@ -46,7 +46,7 @@ window.WX_FB = true;
   function signIn() {
     var p = new firebase.auth.GoogleAuthProvider();
     firebase.auth().signInWithPopup(p).catch(function (e) {
-      if (e && /popup/.test(e.code || "")) return firebase.auth().signInWithRedirect(p);
+      if (e && /popup-blocked|operation-not-supported/.test(e.code || "")) return firebase.auth().signInWithRedirect(p);
       toastLogin("로그인하지 못했어요 (" + (e && e.code || "오류") + ")");
     });
   }
@@ -77,6 +77,16 @@ window.WX_FB = true;
       f.text().then(function (t) {
         var j = JSON.parse(t), docs = (j && j.docs) || [];
         /* GM 서고(NPC·기보·던전)만 골라 가져올 수 있다. 플레이어 자료(PC·방명록·공지)는 그대로 둔다 */
+        /* GM 꾸러미(gmpack): 조각을 통째로 바꾼다. 다른 자료는 건드리지 않는다 */
+        var pk = docs.filter(function (d) { return /^gmpack\//.test(d.path || ""); });
+        if (pk.length && pk.length === docs.length) {
+          if (!confirm("GM 꾸러미(던전 속·에너미·세계관의 GM 글)를 넣을까요?\n서고의 NPC·기보와 PC·방명록은 건드리지 않아요.")) return;
+          var fdb = firebase.firestore(), nm = lab.firstChild; nm.textContent = "넣는 중…";
+          fdb.collection("gmpack").get().then(function (s0) { return Promise.all(s0.docs.map(function (x) { return x.ref.delete(); })); })
+            .then(function () { return pk.reduce(function (p0, d) { return p0.then(function () { return fdb.doc(d.path).set(d.data); }); }, Promise.resolve()); })
+            .then(function () { alert("끝났어요. GM 꾸러미를 넣었어요."); location.reload(); }, function (e) { nm.textContent = "자료 가져오기"; alert("넣지 못했어요: " + (e && (e.code || e.message) || e)); });
+          return;
+        }
         var gm = docs.filter(function (d) { return /^(gmn-|gmg-|gmnpc|gmgibo)/.test(d.path || ""); });
         var gmOnly = false;
         if (gm.length && confirm("GM 서고(NPC·기보) 문서 " + gm.length + "개만 덮어쓸까요?\n(PC·방명록·공지는 건드리지 않아요. 파일에 없는 서고 문서는 지워요. 던전메이커 던전은 남겨요)")) { docs = gm; gmOnly = true; }

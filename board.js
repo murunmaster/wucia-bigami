@@ -108,6 +108,15 @@
   function clxOf(t) { return t.clx && t.clx.u >= R.round ? t.clx.v : 0; }
   function chOn(t) { return !!t.ch && t.ch.r === R.round && t.ch.k < t.ch.n; }
   function sbOn(t) { return !!t.sb && t.sb.r === R.round; }
+  /* 빙결: 다음 라운드가 끝날 때까지 이동·보조 무공 불가. 한기: 이동 −1 */
+  function has(t, x) { return !!t && (t.sts || []).indexOf(x) >= 0; }
+  function mvLeft(t) { return has(t, "빙결") ? 0 : Math.max(0, (t.g || 0) - (t.mv || 0) - (has(t, "한기") ? 1 : 0)); }
+  /* 종자(율령 '상태와 종자'): 공력·턴이 없는 말. 적은 자기 이동으로 밟아 쓰러뜨릴 수 있다. 표물 말은 밟지 못한다 */
+  function tramp(t, k) { return !!k && !!k.jz && !k.jzp && k.s !== t.s; }
+  function occFor(t) { return function (x, y) { var k = at(x, y); return !!k && k.id !== t.id && !tramp(t, k); }; }
+  /* 표식: 이름마다 따로 센다(3까지) */
+  var MARKS = ["매화", "독", "빚", "부", "뇌인"];
+  function marksOf(t) { var o = Object.assign({}, t.mks || {}); if (t.pm) o["표식"] = t.pm; return o; }
   function hsOf(k) { return !!k.hs && R.round <= k.hs.u; }
   function useOugiB(t, o, b) {
     var k = ogKindB(o), u = U(t.id, { ogu: (t.ogu || []).concat([o.name]) }), head = "오의 「" + o.name + "」 — " + (o.form || "") + ((o.mods || []).length ? " · " + o.mods.join("·") : "") + (o.skill ? " · 지정특기 《" + o.skill + "》" : "");
@@ -135,7 +144,7 @@
     if (k === "aura") {
       var dr = 1 + (ogHas(o, "두르기") ? 1 : 0) - (ogHas(o, "박벽") ? 1 : 0), rad = ogHas(o, "나누기") ? 2 : 1, until = R.round + 1 + (ogHas(o, "버티기") ? 1 : 0);
       U(t.id, { hs: { u: until, dr: dr, rad: rad, o3: false, ban: ogHas(o, "반진"), fix: ogHas(o, "고정") } }, u);
-      say(head + ". " + (until === R.round + 1 ? "다음 라운드" : until - R.round + "라운드 뒤") + " 종료까지 자신과 " + (rad === 1 ? "인접한" : "2칸 안의") + " 아군은 받는 접근전·사격전 대미지 " + dr + " 감소, 상태이상에 걸리지 않는다. 자신이 처음 받는 대미지 1번은 3 줄인다." + (ogHas(o, "반진") ? " 반진: 줄일 때마다 공격자에게 집단전 1점." : "") + (ogHas(o, "고정") ? " 고정: 이번·다음 라운드 이동할 수 없다." : "") + " 받을 대미지 상자의 '호신강기' 단추로 줄입니다.", "act", u, t.n);
+      say(head + ". " + (until === R.round + 1 ? "다음 라운드" : until - R.round + "라운드 뒤") + " 종료까지 자신과 둘레 " + (rad === 1 ? "1칸(3×3)" : "2칸(5×5)") + "의 아군은 받는 접근전·사격전 대미지 " + dr + " 감소, 상태이상에 걸리지 않는다. 자신이 처음 받는 대미지 1번은 3 줄인다." + (ogHas(o, "반진") ? " 반진: 줄일 때마다 공격자에게 집단전 1점." : "") + (ogHas(o, "고정") ? " 고정: 이번·다음 라운드 이동할 수 없다." : "") + " 받을 대미지 상자의 '호신강기' 단추로 줄입니다.", "act", u, t.n);
       return;
     }
     var inf = window.WX_OG && WX_OG.info ? WX_OG.info(WX_OG.mapForm(o.form)) : null;
@@ -161,7 +170,7 @@
   function whyNot(t, r, b) {
     var rg = rangeTo(t, r, b), d = T().dist(t, b);
     if (rg < 0) return "대상을 고르지 않는 무공이에요";
-    if (d > rg) return "간격 " + rg + "인데 " + d + "칸 떨어져 있어요(대각선은 1.5칸)";
+    if (d > rg) return "간격 " + rg + "인데 " + d + "칸 떨어져 있어요(대각선은 1.5칸이라 간격 1에 닿지 않아요)";
     if (r.t === "공격" && !T().los(grid(), t, b)) return "장애물에 가려 공격 무공의 대상으로 고를 수 없어요";
     return "";
   }
@@ -176,6 +185,8 @@
       if (r.t === "공격" && t.atk && !chain) { toast("공격 무공은 턴에 하나예요. 한 번 더 치는 효과라면 '제한 풀기'를 켜세요"); return; }
       if (cost > left) { toast("남은 코스트(" + Math.max(0, left) + ")가 모자라요"); return; }
     }
+    if (t.jz) { toast("종자는 스스로 공격하지 않아요. 주인의 무공으로 움직이세요"); return; }
+    if (r.t === "보조" && has(t, "빙결") && !FREE) { toast("빙결된 동안은 보조 무공을 쓸 수 없어요"); return; }
     if (t.stun) { toast("주화입마라 이번 라운드에는 판정할 수 없어요"); return; }
     var sk = r.sk && r.sk !== "—" ? r.sk : "", g = grid(), cover = targets.length === 1 && /사격전/.test(r.e || "") && g[targets[0].y][targets[0].x] === "c";
     var ks0 = t.ks || 0, ksN = ks0, dmx = 0, dmsg = "", stg = r.t === "공격" && stagger(t), nm = bare(r.n), re = r.e || "";
@@ -240,7 +251,7 @@
     var f = F(), m = f.parse(R.rows), set = f.setOf(R.set), t = tok(SEL), o = "", mv = MODE && MODE.type === "move", b = null;
     m.g = shown();
     var s = f.svg(m, set, { marks: R.round === 1 && R.phase === "plot" });
-    if (t && mv) b = FREE ? null : T().reach(grid(), t, Math.max(0, (t.g || 0) - (t.mv || 0)), { occ: function (x, y) { var k = at(x, y); return !!k && k.id !== t.id; } });
+    if (t && mv) b = FREE ? null : T().reach(grid(), t, mvLeft(t), { occ: occFor(t), stop: function (x, y) { return tramp(t, at(x, y)); } });
     for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
       var here = at(x, y);
       if (t && mv && !here) { var ok = FREE ? (!T().BLOCK[m.g[y][x]] || isGm()) : b[x + "," + y] != null; if (ok) o += '<rect x="' + (x * C + 6) + '" y="' + (y * C + 6) + '" width="' + (C - 12) + '" height="' + (C - 12) + '" rx="10" fill="#3f9b6a" fill-opacity=".28" stroke="#2c7a51" stroke-width="5" pointer-events="none"/>' + (b ? '<text x="' + (x * C + C - 16) + '" y="' + (y * C + 30) + '" text-anchor="end" font-size="24" fill="#1d5a3a" pointer-events="none">' + b[x + "," + y] + "</text>" : ""); }
@@ -276,7 +287,7 @@
     if (sch === "병마령" && !k.mc) o.push("굳은 몸"); /* 이동하지 않은 라운드 */
     if (sch === "해동" && k.smr === R.round) o.push((k.smx === R.round || k.smp === R.round - 1) ? "신내림" : "신명");
     if (sch === "요왕장" && k.yf && R.round - (k.yr || 0) <= 1) o.push("요화: " + k.yf); /* 다음 라운드 종료까지 */
-    if (k.pm) o.push("표식 " + k.pm);
+    var mk0 = marksOf(k); Object.keys(mk0).forEach(function (n) { if (mk0[n]) o.push(n + " " + mk0[n]); });
     if (chOn(k)) o.push("연환 " + k.ch.k + "/" + k.ch.n + (k.ch.nm ? " " + k.ch.nm : ""));
     if (sbOn(k)) o.push("신법(빗나감 " + k.sb.neg + (k.sb.used ? "" : ", 다음 공격 +" + k.sb.dm) + ")");
     if (hsOf(k)) o.push("호신강기 −" + k.hs.dr + (k.hs.o3 ? "" : ", 첫 대미지 −3"));
@@ -290,7 +301,7 @@
   function guide() {
     if (!ME.id) return "구경 중입니다. 구글로 로그인하면 참가할 수 있어요.";
     if (!member()) return "이 판에 아직 참가하지 않았습니다. 오른쪽 '참가하기'를 누르세요.";
-    var mine = toks().filter(function (t) { return ctrl(t) && alive(t) && (!isGm() || t.o === ME.id); }), ph = R.phase;
+    var mine = toks().filter(function (t) { return ctrl(t) && alive(t) && !t.jz && (!isGm() || t.o === ME.id); }), ph = R.phase;
     var dod = (R.pd || []).filter(function (p) { var b = tok(p.b); return b && ctrl(b); })[0];
     if (dod) return (tok(dod.b) || {}).n + ": 회피를 굴릴 차례입니다(판 아래 상자).";
     var hurt = toks().filter(function (t) { return ctrl(t) && (t.dq || []).some(dqReady); })[0];
@@ -316,16 +327,17 @@
       if (it && !t.out) {
         h += '<div class="bd-box bd-pend" data-tid="' + e(t.id) + '"><b>' + e(t.n) + '</b> 받을 대미지: ' + e(it.ty + (it.ty === "집단전" ? "" : " " + it.n + "점")) + (it.mn ? " 【" + e(it.mn) + "】" : "") + ((t.dq || []).length > 1 ? ' <span class="hint">+' + (t.dq.length - 1) + "건 더</span>" : "");
         if (!dqReady(it)) h += '<p class="hint">동시행동이라 공력 ' + it.g + "의 턴이 모두 끝나면 적용합니다.</p>";
-        else if (it.ty === "집단전") h += '<div class="sheet-actions"><button class="btn small primary" data-b="dq-st">상태이상표 굴리기</button>';
-        else if (!t.life) h += '<div class="sheet-actions"><button class="btn small primary" data-b="dq-hp">받기(생명력 −' + it.n + ")</button>";
-        else if (it.ty === "접근전") h += '<div class="sheet-actions"><button class="btn small primary" data-b="dq-roll">분야 굴리기(1D6' + (it.n > 1 ? " × " + it.n : "") + ")</button>";
-        else h += '<p class="hint">잃을 분야를 ' + it.n + '개 고르세요.</p><div class="bd-life">' + LIFE.map(function (n, i) { return t.life[i] ? '<button class="chip on" data-b="dq-pick" data-i="' + i + '">' + n + "</button>" : ""; }).join("") + (t.ex ? '<button class="chip on" data-b="dq-pick" data-i="-1">추가 생명력</button>' : "") + '</div><div class="sheet-actions">';
-        var hsK = toks().filter(function (k) { return !k.out && k.s === t.s && hsOf(k) && T().dist(k, t) <= (k.hs.rad === 2 ? 2 : 1.5); })[0];
+        else if (it.ty === "집단전" && t.life) h += '<div class="sheet-actions"><button class="btn small primary" data-b="dq-st">상태이상표 굴리기</button>';
+        else if (!t.life) h += '<div class="sheet-actions"><button class="btn small primary" data-b="dq-hp">받기(생명력 −' + (it.ty === "집단전" ? 1 : it.n) + ")</button>";
+        else if (it.ty === "접근전") h += '<div class="sheet-actions"><button class="btn small primary" data-b="dq-roll">' + (t.ex > 0 ? "추가 생명력 " + Math.min(t.ex, it.n) + " 먼저 잃기" + (it.n > t.ex ? " + 분야 1D6" + (it.n - t.ex > 1 ? " × " + (it.n - t.ex) : "") : "") : "분야 굴리기(1D6" + (it.n > 1 ? " × " + it.n : "") + ")") + "</button>";
+        else if (t.ex > 0) h += '<p class="hint">추가 생명력은 가장 먼저 잃습니다.</p><div class="sheet-actions"><button class="btn small primary" data-b="dq-pick" data-i="-1">추가 생명력 ' + Math.min(t.ex, it.n) + " 잃기</button>";
+        else h += '<p class="hint">잃을 분야를 ' + it.n + '개 고르세요.</p><div class="bd-life">' + LIFE.map(function (n, i) { return t.life[i] ? '<button class="chip on" data-b="dq-pick" data-i="' + i + '">' + n + "</button>" : ""; }).join("") + '</div><div class="sheet-actions">';
+        var hsK = toks().filter(function (k) { return !k.out && k.s === t.s && hsOf(k) && Math.max(Math.abs(k.x - t.x), Math.abs(k.y - t.y)) <= (k.hs.rad === 2 ? 2 : 1); })[0];
         if (dqReady(it) && hsK && it.ty !== "집단전" && !it.hs) h += '<button class="btn small" data-b="dq-hs">호신강기(' + e(hsK.n) + ') 줄이기</button>';
         if (dqReady(it)) h += '<button class="btn small" data-b="dq-less">1점 줄이기(경감)</button><button class="btn small" data-b="dq-x">받지 않음</button></div>';
         h += "</div>";
       }
-      if (!t.out && lifeLeft(t) <= 0 && !t.dth && !(t.dq || []).length) h += '<div class="bd-box bd-pend" data-tid="' + e(t.id) + '"><b>' + e(t.n) + '</b> 생명력이 0이 되었습니다.<div class="sheet-actions"><button class="btn small primary" data-b="out">탈락</button>' + (t.c ? '<button class="btn small" data-b="dth">사망 공격 선언</button>' : "") + (isGm() ? '<button class="btn small danger" data-b="black">숨통 끊기 선언 → 흑관문 1D6</button>' : "") + (t.c ? '<button class="btn small" data-b="fate">명운 걸기 → 흑관문 1D6</button>' : "") + '</div><p class="hint">흑관문은 쓰러뜨린 쪽이 숨통 끊기를 선언했거나 PL이 명운을 걸 때 굴립니다. 1 사망 · 2~5 탈락 · 6 사중구활(생명력 1로 일어난다). 사망 공격은 공격을 한 번 하고 사망합니다(보조 무공 코스트 0).</p></div>';
+      if (!t.out && lifeLeft(t) <= 0 && !t.dth && !(t.dq || []).length) h += '<div class="bd-box bd-pend" data-tid="' + e(t.id) + '"><b>' + e(t.n) + '</b> 생명력이 0이 되었습니다.<div class="sheet-actions"><button class="btn small primary" data-b="out">탈락</button>' + (t.c ? '<button class="btn small" data-b="dth">사망 공격 선언</button>' : "") + (isGm() && t.c ? '<button class="btn small danger" data-b="black">숨통 끊기 선언 → 흑관문 1D6</button>' : "") + (t.c ? '<button class="btn small" data-b="fate">명운 걸기 → 흑관문 1D6</button>' : "") + '</div>' + (t.c ? '<p class="hint">흑관문은 쓰러뜨린 쪽이 숨통 끊기를 선언했거나 PL이 명운을 걸 때 굴립니다. 1 사망 · 2~5 탈락 · 6 사중구활(생명력 1로 일어난다). 사망 공격은 공격을 한 번 하고 사망합니다(보조 무공 코스트 0).</p>' : '<p class="hint">졸개·이물·종자에게는 흑관문과 사망 공격이 없습니다.</p>') + '</div>';
     });
     return h;
   }
@@ -340,7 +352,7 @@
       h += '<details class="bd-box" data-keep="gm"><summary><b>GM 도구</b></summary>' +
         '<div class="gm-bar"><label class="hint">전장 <select data-f="ter">' + opt(TERS, R.ter || "평지") + '</select></label><button class="btn small" data-b="terroll">전장표 굴리기</button><label class="hint"><input type="checkbox" data-f="pre"' + (R.pre ? " checked" : "") + "> 선제 공격 허용(기습·매복)</label></div>" +
         '<div class="gm-bar"><span class="hint">졸개 공력 한꺼번에</span>' + [1, 2, 3, 4, 5, 6].map(function (n) { return '<button class="chip" data-mobg="' + n + '">' + n + "</button>"; }).join("") + "</div>" +
-        '<div class="gm-bar"><span class="hint">마기</span><button class="btn small" data-b="mkn-">−</button>' + (R.mkN || 0) + '<button class="btn small" data-b="mkn+">+</button><span class="hint">한계</span><button class="btn small" data-b="mkl-">−</button>' + (R.mkL || 0) + '<button class="btn small" data-b="mkl+">+</button><button class="btn small" data-b="mklroll">1D4+1</button></div>' +
+        '<div class="gm-bar"><span class="hint">마기</span><button class="btn small" data-b="mkn-">−</button>' + (R.mkN || 0) + '<button class="btn small" data-b="mkn+">+</button><span class="hint">한계</span><button class="btn small" data-b="mkl-">−</button>' + (R.mkL || 0) + '<button class="btn small" data-b="mkl+">+</button><button class="btn small" data-b="mklroll" data-n="1">마계 1D4+1</button><button class="btn small" data-b="mklroll" data-n="2">마계 밖 1D4+2</button><button class="btn small" data-b="mklroll" data-n="0">짙은 곳 1D4</button></div>' +
         '<div class="gm-bar"><select data-f="set" aria-label="묶음">' + opt(f.sets.map(function (s) { return s.id; }), R.set, f.sets.map(function (s) { return s.n; })) + '</select><select data-f="map" aria-label="맵"><option value="">맵 고르기</option>' + opt(set.maps.map(function (m, i) { return i; }), "", set.maps.map(function (m) { return m.n; })) + '</select><button class="btn small" data-b="genmap">무작위 맵</button></div>' +
         '<div class="gm-bar"><button class="btn small' + (MODE && MODE.type === "edit" ? " primary" : "") + '" data-b="edit">칸 고치기</button>' + (MODE && MODE.type === "edit" ? '<select data-f="brush" aria-label="붓">' + opt(Object.keys(f.terr), MODE.brush, Object.keys(f.terr).map(function (k) { return f.terr[k][0]; })) + '</select><label class="hint"><input type="checkbox" data-f="temp"' + (MODE.temp ? " checked" : "") + "> 다음 라운드 끝까지만</label>" : "") + "</div>" +
         (MODE && MODE.type === "edit" ? '<p class="hint">붓을 고르고 판의 칸을 누르세요. 무공이 만든 수면·벽·위험지는 \'다음 라운드 끝까지만\'을 켜면 저절로 사라집니다. 함정은 참가자에게 보이지 않다가 밟으면 터집니다. 함정 붓으로 함정 칸을 다시 누르면 모두에게 드러납니다.</p>' : "") +
@@ -350,7 +362,7 @@
     var live = list.filter(function (k) { return !k.out; }), gone = list.filter(function (k) { return k.out; });
     var ord = live.slice().sort(function (a, b) { return plot ? (a.s < b.s ? -1 : a.s > b.s ? 1 : 0) : (b.g || 0) - (a.g || 0); });
     h += '<div class="bd-box"><b>' + (plot ? "말" : "행동 순서") + '</b><div class="bd-ord">' + (ord.map(function (k) {
-      var gtxt = plot ? (k.gs ? (ctrl(k) || hasBg(k, "공명정대") || (k.id === (tok(SEL) || {}).sgjT && ctrl(tok(SEL))) ? "공력 " + k.g + (hasBg(k, "공명정대") ? "(공개)" : "") : "정함") : "아직") : "공력 " + (k.g || "–");
+      var gtxt = k.jz ? (k.jzp ? "표물" : "종자") : plot ? (k.gs ? (ctrl(k) || hasBg(k, "공명정대") || (k.id === (tok(SEL) || {}).sgjT && ctrl(tok(SEL))) ? "공력 " + k.g + (hasBg(k, "공명정대") ? "(공개)" : "") : "정함") : "아직") : "공력 " + (k.g || "–");
       return '<button type="button" class="bd-row' + (k.id === SEL ? " on" : "") + (myTurn(k) ? " now" : "") + (!alive(k) || k.dn ? " dim" : "") + '" data-sel="' + e(k.id) + '"><span class="bd-dot ' + (k.s === "B" ? "b" : "a") + '"></span>' + e(k.n) + " <small>" + gtxt + " · ♥" + lifeLeft(k) + (myTurn(k) ? " · 지금 차례" : k.dn && !plot ? " · 마침" : "") + rstate(k) + (k.stun ? " · 주화입마" : "") + ((k.sts || []).length ? " · " + e(k.sts.join("·")) : "") + (k.em ? " · 감정 " + (k.em.v > 0 ? "+1" : "−1") : "") + (k.mk ? " · 마기 " + k.mk : "") + (k.st ? " · " + e(k.st) : "") + "</small></button>";
     }).join("") || '<span class="hint">아직 말이 없어요.</span>') + (gone.length ? '<p class="hint">판을 떠남: ' + gone.map(function (k) { return e(k.n + "(" + k.out + ")"); }).join(", ") + "</p>" : "") + "</div></div>";
     if (t) {
@@ -360,14 +372,17 @@
         if (plot && hasBg(t, "살기감지") && !t.sgj && t.gs) { var sgf = toks().filter(function (k) { return k.s !== t.s && alive(k) && k.gs; }); if (sgf.length) h += '<div class="bd-life">살기감지(전투당 1번): ' + sgf.map(function (k) { return '<button class="btn small" data-sgj="' + e(k.id) + '">' + e(k.n) + "</button>"; }).join("") + "</div>"; }
         if (!plot && R.phase === "move" && hasBg(t, "백전노장") && !t.bjn) h += '<div class="bd-gong" role="group" aria-label="백전노장">백전노장(전투당 1번, 다시 정하기) ' + [1, 2, 3, 4, 5, 6].map(function (n) { return '<button class="chip" data-g2="' + n + '">' + n + "</button>"; }).join("") + "</div>";
         if (R.round) { var emOn = (t.sts || []).indexOf("망각") >= 0 ? "망각이라 쓸 수 없음" : t.emR === R.round ? "이번 라운드에 썼음" : ""; var emL = toks().filter(function (k) { return k.id !== t.id && alive(k); }); if (emL.length) h += '<div class="bd-life" role="group" aria-label="감정 수정">감정 수정(라운드 1번) ' + (emOn ? '<span class="hint">' + emOn + "</span>" : '<select id="bd-emt" aria-label="감정을 맺은 상대">' + emL.map(function (k) { return '<option value="' + e(k.id) + '">' + e(k.n) + (k.em ? " (" + (k.em.v > 0 ? "+1" : "−1") + " 걸림)" : "") + "</option>"; }).join("") + '</select><button class="btn small" data-emo="1">긍정 +1</button><button class="btn small" data-emo="-1">부정 −1</button>') + '<span class="hint"> 상대가 다음에 하는 판정 하나에</span></div>'; }
-        if (plot) h += '<div class="bd-gong" role="group" aria-label="공력">공력 ' + [1, 2, 3, 4, 5, 6].map(function (n) { return '<button class="chip' + (t.gs && t.g === n ? " on" : "") + '" data-g="' + n + '">' + n + "</button>"; }).join("") + "</div>";
-        else h += '<p class="hint">공력 ' + (t.g || "–") + " · 남은 코스트 " + Math.max(0, left) + " · 남은 이동 " + Math.max(0, (t.g || 0) - (t.mv || 0)) + (t.stun ? " · <b>주화입마</b>(이번 라운드 판정 불가)" : "") + "</p>";
+        if (t.jz) h += '<p class="hint">종자는 공력과 턴이 없습니다. 주인의 무공이 시킬 때 \'자리 옮기기\'로 움직입니다.</p>';
+        else if (plot) h += '<div class="bd-gong" role="group" aria-label="공력">공력 ' + [1, 2, 3, 4, 5, 6].map(function (n) { return '<button class="chip' + (t.gs && t.g === n ? " on" : "") + '" data-g="' + n + '">' + n + "</button>"; }).join("") + "</div>";
+        else h += '<p class="hint">공력 ' + (t.g || "–") + " · 남은 코스트 " + Math.max(0, left) + " · 남은 이동 " + mvLeft(t) + (has(t, "빙결") ? "(빙결)" : has(t, "한기") ? "(한기 −1)" : "") + (t.stun ? " · <b>주화입마</b>(이번 라운드 판정 불가)" : "") + "</p>";
         if (ph === "move" && myTurn(t)) h += '<div class="sheet-actions"><button class="btn small' + (MODE && MODE.type === "move" ? " primary" : "") + '" data-b="move">이동</button>' + (t.px != null ? '<button class="btn small" data-b="undo">이동 되돌리기</button>' : "") + '<button class="btn small primary" data-b="done">이동 마침</button></div>';
         if (ph === "act" && myTurn(t)) h += '<div class="sheet-actions"><button class="btn small primary" data-b="done">턴 마침</button></div>';
         h += t.life ? '<div class="bd-life" role="group" aria-label="생명력">' + LIFE.map(function (n, i) { return '<button class="chip' + (t.life[i] ? " on" : "") + '" data-life="' + i + '">' + n + "</button>"; }).join("") + ' <span>추가 <button class="btn small" data-b="ex-">−</button> ' + (t.ex || 0) + ' <button class="btn small" data-b="ex+">+</button></span></div>'
           : '<div class="bd-life">생명력 <button class="btn small" data-b="hp-">−</button> ' + (t.hp || 0) + ' <button class="btn small" data-b="hp+">+</button></div>';
         h += '<div class="bd-life">' + (t.sts || []).map(function (s) { return '<span class="chip on">' + e(s) + ' <button class="bd-x" data-b="cure" data-s="' + e(s) + '" title="해제 판정">《' + e(CURE[s] || "") + '》</button><button class="bd-x" data-b="stx" data-s="' + e(s) + '" aria-label="' + e(s) + ' 떼기">×</button></span>'; }).join("") + '<select data-f="addst" aria-label="상태이상 붙이기"><option value="">+ 상태이상</option>' + opt(STS, "") + '</select><button class="btn small" data-b="stroll">상태이상표</button></div>';
-        h += '<div class="bd-life">마기 <button class="btn small" data-b="mk-">−</button>' + (t.mk || 0) + '<button class="btn small" data-b="mk+">+</button> ' + ksName(t) + ' <button class="btn small" data-b="ks-">−</button>' + (t.ks || 0) + '<button class="btn small" data-b="ks+">+</button> 표식 <button class="btn small" data-b="pm-">−</button>' + (t.pm || 0) + '<button class="btn small" data-b="pm+">+</button></div>';
+        h += '<div class="bd-life">마기 <button class="btn small" data-b="mk-">−</button>' + (t.mk || 0) + '<button class="btn small" data-b="mk+">+</button> ' + ksName(t) + ' <button class="btn small" data-b="ks-">−</button>' + (t.ks || 0) + '<button class="btn small" data-b="ks+">+</button></div>';
+        var mks = marksOf(t);
+        h += '<div class="bd-life" role="group" aria-label="표식">표식 ' + Object.keys(mks).filter(function (n) { return mks[n]; }).map(function (n) { return '<span class="chip on">' + e(n) + ' <button class="bd-x" data-mks="-' + e(n) + '" aria-label="' + e(n) + ' 1 지우기">−</button> ' + mks[n] + ' <button class="bd-x" data-mks="+' + e(n) + '" aria-label="' + e(n) + ' 1 더하기">+</button></span>'; }).join("") + '<select data-f="addmk" aria-label="표식 새기기"><option value="">+ 표식</option>' + opt(MARKS.filter(function (n) { return !mks[n]; }), "") + '</select></div>';
         h += '<div class="bd-life"><input data-f="st" value="' + e(t.st || "") + '" placeholder="메모" aria-label="메모"></div>';
         var tsc = t.c && t.c.school, others = toks().filter(function (k) { return k.id !== t.id && !k.out; });
         if (tsc === "종남파") h += '<div class="bd-life">짝 <select data-f="pair" aria-label="짝">' + opt([""].concat(others.filter(function (k) { return k.s === t.s; }).map(function (k) { return k.id; })), t.pair || "", ["정하지 않음"].concat(others.filter(function (k) { return k.s === t.s; }).map(function (k) { return k.n; }))) + "</select></div>";
@@ -384,7 +399,7 @@
         var eq = sks.filter(function (r) { return r.t === "장비"; }), ogs = ougiOf(t);
         if (eq.length) h += '<details data-keep="eq"><summary class="hint">장비 무공 ' + eq.length + "개(늘 켜져 있음)</summary>" + eq.map(function (r) { return '<p class="hint"><b>' + e(bare(r.n)) + "</b> " + e(r.e || "") + "</p>"; }).join("") + "</details>";
         if (ogs.length) h += '<details data-keep="og"><summary class="hint">오의 ' + ogs.length + "개(나와 GM에게만 보임)</summary>" + ogs.map(function (o, i) { var used = (t.ogu || []).indexOf(o.name) >= 0; return '<button type="button" class="bd-skb' + (used ? " dim" : "") + '" data-og="' + i + '"><b>「' + e(o.name) + "」</b> <small>" + e((o.form || "") + ((o.mods || []).length ? " · " + o.mods.join("·") : "") + (o.skill ? " · 《" + o.skill + "》" : "") + (used ? " · 씀" : "")) + "</small></button>"; }).join("") + '<p class="hint">누르면 이름·형태·지정특기가 기록에 공개됩니다. 효과와 대미지는 직접 적용하세요.</p></details>';
-        h += '<div class="sheet-actions"><button class="btn small" data-b="place">자리 옮기기(비용 없음)</button>' + (t.cid && t.o === ME.id ? '<button class="btn small" data-b="resheet">시트 다시 읽기</button>' : "") + '<button class="btn small danger" data-b="del">말 빼기</button></div>';
+        h += '<div class="sheet-actions"><button class="btn small" data-b="place">자리 옮기기(비용 없음)</button>' + (t.jz ? "" : '<button class="btn small" data-b="addjz">종자 세우기</button>' + (/표국/.test(tsc || "") ? '<button class="btn small" data-b="addjz" data-p="1">표물 말 세우기</button>' : "")) + (t.cid && t.o === ME.id ? '<button class="btn small" data-b="resheet">시트 다시 읽기</button>' : "") + '<button class="btn small danger" data-b="del">말 빼기</button></div>';
       } else h += '<p class="hint">♥' + lifeLeft(t) + (t.life ? " · 잃은 분야: " + (lostOf(t).join("·") || "없음") : "") + ((t.sts || []).length ? " · " + e(t.sts.join("·")) : "") + "</p>";
       h += "</div>";
     }
@@ -396,7 +411,7 @@
           '<div class="gm-bar"><input id="bd-mn" placeholder="이름(졸개·이물)" size="8" aria-label="이름"><label class="hint">수 <input id="bd-mc" type="number" min="1" max="8" value="1" style="width:3.5em"></label><label class="hint">생명력 <input id="bd-mh" type="number" min="1" max="40" value="1" style="width:3.5em"></label><label class="hint">목표치 <input id="bd-mt" type="number" min="2" max="12" value="7" style="width:3.5em"></label><button class="btn small" data-b="addmob">올리기(을)</button></div>' : "") + "</details>";
       h += '<div class="bd-box"><b>주사위</b><div class="gm-bar"><input id="bd-tv" type="number" min="2" max="12" placeholder="목표치" style="width:5em" aria-label="목표치"><input id="bd-lb" placeholder="무엇을(특기 이름)" size="10" aria-label="판정 이름"><button class="btn small" data-b="roll">2D6</button><button class="btn small" data-b="d6">1D6</button>' + (gm ? '<label class="hint"><input type="checkbox" data-f="secret"' + (SECRET ? " checked" : "") + "> 혼자 보기</label>" : "") + "</div></div>";
     }
-    h += '<details class="bd-box" data-keep="help"><summary><b>처음이라면</b></summary><ol class="hint"><li><b>공력 정하기</b>: 말을 누르고 1~6을 고릅니다. 높을수록 먼저 움직이고, 그 수만큼 이동하고 코스트를 씁니다. 판정 합이 공력보다 낮으면 주화입마입니다.</li><li><b>이동</b>: GM이 공개하면 공력 높은 순서로 움직입니다. \'이동\' → 초록 칸(숫자는 드는 이동) → \'이동 마침\'. 다른 말이 선 칸은 지나갈 수 없습니다.</li><li><b>턴</b>: 공력 높은 순서. 무공을 누르면 효과가 펼쳐지고, 노란 테의 말을 누르면 명중 판정을 굴립니다. 끝나면 \'턴 마침\'. 공력이 같으면 동시행동이라 대미지는 그 공력이 끝난 뒤 적용됩니다.</li><li><b>맞으면</b>: 판 아래 상자에서 회피를 굴립니다. 실패하면 같은 자리에서 대미지를 받습니다(접근전은 주사위가 분야를 정하고, 사격전은 고릅니다).</li><li>공력은 화면에서만 가립니다. 같이 하는 사람끼리 믿고 쓰는 판입니다.</li></ol></details>';
+    h += '<details class="bd-box" data-keep="help"><summary><b>처음이라면</b></summary><ol class="hint"><li><b>공력 정하기</b>: 말을 누르고 1~6을 고릅니다. 높을수록 먼저 움직이고, 그 수만큼 이동하고 코스트를 씁니다. 판정 합이 공력보다 낮으면 주화입마입니다.</li><li><b>이동</b>: GM이 공개하면 공력 높은 순서로 움직입니다. \'이동\' → 초록 칸(숫자는 드는 이동) → \'이동 마침\'. 다른 말이 선 칸은 지나갈 수 없습니다(적의 종자는 밟아 쓰러뜨릴 수 있고, 거기서 멈춥니다).</li><li><b>턴</b>: 공력 높은 순서. 무공을 누르면 효과가 펼쳐지고, 노란 테의 말을 누르면 명중 판정을 굴립니다. 끝나면 \'턴 마침\'. 공력이 같으면 동시행동이라 대미지는 그 공력이 끝난 뒤 적용됩니다.</li><li><b>맞으면</b>: 판 아래 상자에서 회피를 굴립니다. 실패하면 같은 자리에서 대미지를 받습니다(추가 생명력을 먼저 잃고, 접근전은 주사위가 분야를 정하고, 사격전은 고릅니다).</li><li><b>인접</b>: 앞뒤·양옆 네 칸입니다. 대각선은 인접이 아닙니다.</li><li>공력은 화면에서만 가립니다. 같이 하는 사람끼리 믿고 쓰는 판입니다.</li></ol></details>';
     return h;
   }
   function logHtml() { return (R.log || []).slice(-120).map(function (l) { return '<div class="bd-l ' + e(l.k || "") + '"><b>' + e(l.w) + "</b> " + e(l.m) + "</div>"; }).join(""); }
@@ -404,7 +419,7 @@
   function draw(force) {
     if (!view || !R || !/^#map-b-/.test(location.hash)) return;
     if (!document.getElementById("bd-board")) {
-      view.innerHTML = A().viewHead("map", "전투판(戰鬪板) — 함께 보는 실시간 전투판입니다. 룰북 '전투'의 차례대로 공력 → 이동 → 턴을 진행합니다.") + nav() +
+      view.innerHTML = A().viewHead("map", "전투판(戰鬪板) — 함께 보는 실시간 전투판입니다. 율령 '전투'의 차례대로 공력 → 이동 → 턴을 진행합니다.") + nav() +
         '<p id="bd-guide" class="bd-guide" role="status" aria-live="polite"></p><div class="bd"><div><div id="bd-board" class="fld-board"></div><p id="bd-info" class="hint"></p><div id="bd-alert"></div></div><div id="bd-side"></div><div class="bd-logwrap"><div id="bd-log" aria-live="polite"></div><form id="bd-chat" class="gm-bar"><input id="bd-msg" placeholder="말하기" autocomplete="off" aria-label="말하기"><button class="btn small">보내기</button></form></div></div>';
       bind();
     }
@@ -424,6 +439,8 @@
     ((A().archive && A().archive()) || []).forEach(function (d) { if (d.id === ME.id) (d.chars || []).forEach(function (c) { if (c.id && !seen[c.id]) { seen[c.id] = 1; var k = JSON.parse(JSON.stringify(c)); out.push(A().fix ? A().fix(k) : k); } }); });
     return out;
   }
+  /* 추가 생명력: 강골과 장비 무공(생명력을 늘리는 것). 두목은 PC 수만큼 더한다 */
+  function exOf(c) { return ((c.bg || []).some(function (n) { return /^강골/.test(n); }) ? 1 : 0) + (c.mg || []).filter(function (n) { return /^(명령진기|휘황신갑|연전마공)/.test(n); }).length; }
   function freeCell(side) {
     var m = F().parse(R.rows), st = side === "B" ? m.b : m.a, i, x, y;
     for (i = 0; i < st.length; i++) if (!at(st[i][0], st[i][1])) return st[i];
@@ -431,7 +448,7 @@
     return [0, 0];
   }
   function slim(c) { var o = JSON.parse(JSON.stringify(c)); ["ougi", "notes", "rel", "pub", "img", "portrait", "exp", "log", "secret"].forEach(function (k) { delete o[k]; }); Object.keys(o).forEach(function (k) { if (typeof o[k] === "string" && o[k].length > 1500) delete o[k]; }); return o; }
-  function addTok(t) { var p = freeCell(t.s), id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), o = {}; Object.assign(t, { x: p[0], y: p[1], g: 0, gs: false, used: 0, mv: 0, mk: 0, st: "", sts: [], dq: [], out: "" }); o["tk." + id] = t; R.tk = R.tk || {}; R.tk[id] = t; return say(t.n + " 등장 (" + (t.s === "B" ? "을" : "갑") + ")", "sys", o, "판"); }
+  function addTok(t, p0) { var p = p0 || freeCell(t.s), id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), o = {}; Object.assign(t, { x: p[0], y: p[1], g: 0, gs: false, used: 0, mv: 0, mk: 0, st: "", sts: [], dq: [], out: "" }); o["tk." + id] = t; R.tk = R.tk || {}; R.tk[id] = t; return say(t.n + " 등장 (" + (t.s === "B" ? "을" : "갑") + ")", "sys", o, "판"); }
   /* 말 하나를 고친 뒤 차례를 넘길지 보고 한 번에 쓴다 */
   /* 흑관문(룰북 '생명력 0'): 1 사망 · 2~5 탈락 · 6 사중구활(무작위 생명력 1 회복, 다음 라운드 끝까지 유리점 1, PC마다 세션에 한 번) */
   function blackGate(t, why) {
@@ -458,14 +475,14 @@
       var tb = tok(p.b), rest = pd.filter(function (x) { return x !== p; }); if (!tb) { up({ pd: rest }); return; }
       if (act === "pdx") { if (isGm()) say("【" + p.mn + "】 없던 일로", "sys", { pd: rest }, "판"); return; }
       if (!ctrl(tb)) return;
-      var hit = function (pre, stun) { var u = { pd: rest }, ta = tok(p.a); if (stun) u["tk." + tb.id + ".stun"] = true; u["tk." + tb.id + ".rh"] = ta ? ta.n : (p.mn || "?"); if (ta) u["tk." + ta.id + ".rt"] = (ta.rt || []).concat([tb.n]); /* 라운드 상태: 맞음·맞힘 */ if (p.dm) u["tk." + tb.id + ".dq"] = (tb.dq || []).concat([{ ty: p.dm.ty, n: p.dm.n, mn: p.mn, g: p.g, r: p.r, sim: !!p.sim }]); say(pre + " — 맞음: 【" + p.mn + "】 " + p.e, "bad", u, tb.n); };
+      var hit = function (pre, stun, wash) { var u = { pd: rest }, ta = tok(p.a); if (stun) u["tk." + tb.id + ".stun"] = true; u["tk." + tb.id + ".rh"] = ta ? ta.n : (p.mn || "?"); if (ta) u["tk." + ta.id + ".rt"] = (ta.rt || []).concat([tb.n]); /* 라운드 상태: 맞음·맞힘 */ if (p.dm) u["tk." + tb.id + ".dq"] = (tb.dq || []).concat([{ ty: p.dm.ty, n: p.dm.n, mn: p.mn, g: p.g, r: p.r, sim: !!p.sim }]); if (wash && wet(tb) && tb.c) { u["tk." + tb.id + ".dq"] = (u["tk." + tb.id + ".dq"] || tb.dq || []).concat([{ ty: "접근전", n: 1, mn: "수중", r: R.round, g: R.cur }]); pre += " · 물에 휩쓸려 접근전 1점"; } say(pre + " — 맞음: 【" + p.mn + "】 " + p.e, "bad", u, tb.n); };
       var line = R.phase === "plot" ? 0 : stunLine(tb);
       if (act === "nododge") { hit("회피하지 않음"); return; }
-      if (act === "flee") { var jf = judge(TN(tb, "신법"), line, !tb.c, 0, 0, tb); if (jf.ok) { var u2 = U(tb.id, { out: "도주" }); u2.pd = rest.filter(function (x) { return x.b !== tb.id; }); say("도주 《신법》 " + jf.txt + " — 전투에서 벗어난다(전과 없음)", "ok", u2, tb.n); } else hit("도주 《신법》 " + jf.txt, jf.stun); return; }
+      if (act === "flee") { var jf = judge(TN(tb, "신법"), line, !tb.c, 0, 0, tb); if (jf.ok) { var u2 = U(tb.id, { out: "도주" }); u2.pd = rest.filter(function (x) { return x.b !== tb.id; }); say("도주 《신법》 " + jf.txt + " — 전투에서 벗어난다(전과 없음)", "ok", u2, tb.n); } else hit("도주 《신법》 " + jf.txt, jf.stun, !jf.none); return; }
       var j = judge(TN(tb, p.sk), line, !tb.c, R.ter === "고소" ? -2 : 0, (p.ea || 0) + sjgAdv(tb), tb), head = "회피" + (p.sk ? " 《" + p.sk + "》 " : " ") + j.txt + (p.ea ? " (신법: 불리점 1)" : "");
       if (j.ok) { var uo = { pd: rest }; if (drunk(tb) && tb.jp === R.round) { uo["tk." + tb.id + ".ks"] = Math.min(3, (tb.ks || 0) + 1); uo["tk." + tb.id + ".jp"] = 0; head += " · 취팔선보: 취기 " + Math.min(3, (tb.ks || 0) + 1); } say(head, "ok", uo, tb.n); return; }
       if (j.ok === null) { say(head + " — 맞았다면 '그냥 맞기'를 누르세요", "", {}, tb.n); return; }
-      hit(head, j.stun); return;
+      hit(head, j.stun, !j.none); return;
     }
     var box = b.closest("[data-tid]"), t = box && tok(box.dataset.tid); if (!t || !ctrl(t)) return;
     var dq = (t.dq || []).slice(), it = dq[0];
@@ -474,7 +491,7 @@
     if (act === "black" || act === "fate") { if (act === "black" ? !isGm() : !t.c) return; blackGate(t, act === "fate" ? "명운 걸기" : "숨통 끊기"); return; }
     if (!it || !dqReady(it)) return;
     if (act === "dq-hs") {
-      var hk = toks().filter(function (k) { return !k.out && k.s === t.s && hsOf(k) && T().dist(k, t) <= (k.hs.rad === 2 ? 2 : 1.5); })[0]; if (!hk || it.hs) return;
+      var hk = toks().filter(function (k) { return !k.out && k.s === t.s && hsOf(k) && Math.max(Math.abs(k.x - t.x), Math.abs(k.y - t.y)) <= (k.hs.rad === 2 ? 2 : 1); })[0]; if (!hk || it.hs) return;
       var cut = hk.hs.dr + (hk.id === t.id && !hk.hs.o3 ? 3 : 0), uh2 = {}; if (hk.id === t.id && !hk.hs.o3) U(hk.id, { "hs.o3": true }, uh2);
       var left2 = Math.max(0, it.n - cut); if (left2) dq[0] = Object.assign({}, it, { n: left2, hs: true }); else dq.shift(); U(t.id, { dq: dq }, uh2);
       say("호신강기 — 대미지 " + Math.min(it.n, cut) + "점을 줄인다" + (hk.hs.ban ? " (반진: 공격자에게 집단전 1점)" : ""), "sys", uh2, t.n); return;
@@ -482,17 +499,18 @@
     if (act === "dq-x") { dq.shift(); say("대미지를 받지 않음(" + it.ty + ")", "sys", U(t.id, { dq: dq }), t.n); }
     else if (act === "dq-less") { if (it.n > 1) dq[0] = Object.assign({}, it, { n: it.n - 1 }); else dq.shift(); say("대미지 1점 경감", "sys", U(t.id, { dq: dq }), t.n); }
     else if (act === "dq-st") { var s6 = d6(), st = STS[s6 - 1], sts = (t.sts || []).slice(); if (sts.indexOf(st) < 0) sts.push(st); dq.shift(); say("집단전 — 상태이상표 " + s6 + ": " + st + " (《" + CURE[st] + "》 판정으로 해제)", "bad", U(t.id, { dq: dq, sts: sts }), t.n); }
-    else if (act === "dq-hp") { dq.shift(); var oh = { hp: Math.max(0, (t.hp || 0) - it.n) }, uh = {}, nh = bulsa(t, oh, uh); say(it.ty + " " + it.n + "점 — 생명력 " + oh.hp + nh, "bad", U(t.id, { dq: dq, hp: oh.hp }, uh), t.n); }
+    else if (act === "dq-hp") { dq.shift(); var hn = it.ty === "집단전" ? 1 : it.n, oh = { hp: Math.max(0, (t.hp || 0) - hn) }, uh = {}, nh = bulsa(t, oh, uh); say(it.ty + (it.ty === "집단전" ? "" : " " + it.n + "점") + " — 생명력 " + oh.hp + nh, "bad", U(t.id, { dq: dq, hp: oh.hp }, uh), t.n); }
     else if (act === "dq-roll") {
-      var life = t.life.slice(), ex = t.ex || 0, pick = 0, out = [];
-      for (var i = 0; i < it.n; i++) { var d = d6(); if (life[d - 1]) { life[d - 1] = 0; out.push(d + " " + LIFE[d - 1]); } else { pick++; out.push(d + " " + LIFE[d - 1] + "(이미 잃음 → 고르기)"); } }
+      var life = t.life.slice(), ex = t.ex || 0, pick = 0, out = [], exu = Math.min(ex, it.n);
+      if (exu) { ex -= exu; out.push("추가 생명력 " + exu); }
+      for (var i = exu; i < it.n; i++) { var d = d6(); if (life[d - 1]) { life[d - 1] = 0; out.push(d + " " + LIFE[d - 1]); } else { pick++; out.push(d + " " + LIFE[d - 1] + "(이미 잃음 → 고르기)"); } }
       if (pick && (life.some(Boolean) || ex > 0)) dq[0] = { ty: "사격전", n: pick, mn: it.mn, g: it.g, r: it.r }; else dq.shift();
       var ol = { life: life, ex: ex }, ul = {}, nl = bulsa(t, ol, ul); if (nl) dq = [];
-      say("접근전 " + it.n + "점 — 1D6: " + out.join(", ") + " (♥" + (life.filter(Boolean).length + ex) + ")" + nl, "bad", U(t.id, { dq: dq, life: life, ex: ex }, ul), t.n);
+      say("접근전 " + it.n + "점 — " + (exu >= it.n ? "" : "1D6: ") + out.join(", ") + " (♥" + (life.filter(Boolean).length + ex) + ")" + nl, "bad", U(t.id, { dq: dq, life: life, ex: ex }, ul), t.n);
     }
     else if (act === "dq-pick") {
-      var idx = +b.dataset.i, life2 = t.life.slice(), ex2 = t.ex || 0, nm; if (idx < 0) { ex2--; nm = "추가 생명력"; } else { life2[idx] = 0; nm = LIFE[idx]; }
-      if (it.n > 1 && (life2.some(Boolean) || ex2 > 0)) dq[0] = Object.assign({}, it, { n: it.n - 1 }); else dq.shift();
+      var idx = +b.dataset.i, life2 = t.life.slice(), ex2 = t.ex || 0, nm, k1 = 1; if (idx >= 0 && ex2 > 0) { toast("추가 생명력을 먼저 잃어요"); return; } if (idx < 0) { k1 = Math.min(ex2, it.n); ex2 -= k1; nm = "추가 생명력 " + k1; } else { life2[idx] = 0; nm = LIFE[idx]; }
+      if (it.n > k1 && (life2.some(Boolean) || ex2 > 0)) dq[0] = Object.assign({}, it, { n: it.n - k1 }); else dq.shift();
       var op = { life: life2, ex: ex2 }, up2 = {}, np = bulsa(t, op, up2); if (np) dq = [];
       say(it.ty + " — " + nm + " 상실 (♥" + (life2.filter(Boolean).length + ex2) + ")" + np, "bad", U(t.id, { dq: dq, life: life2, ex: ex2 }, up2), t.n);
     }
@@ -501,8 +519,10 @@
     var gr = grid(), ch = gr[y][x], u = U(t.id, { x: x, y: y, mv: (t.mv || 0) + cost, mc: (t.mc || 0) + (free ? 0 : Math.max(Math.abs(x - t.x), Math.abs(y - t.y))), pmc: t.mc || 0, px: free ? null : t.x, py: free ? null : t.y, pmv: t.mv || 0 }), msg = "", trap = ch === "T" && !free;
     if (trap) { u.rows = setCell(x, y, "."); u["tk." + t.id + ".mv"] = t.g || 0; u["tk." + t.id + ".dq"] = (t.dq || []).concat([{ ty: "집단전", n: 1, mn: "함정", r: R.round, g: 0 }]); u["tk." + t.id + ".px"] = null; msg = "함정을 밟았다! 이동이 끝나고 집단전을 받는다"; }
     else if (ch !== "." && ch !== "T" && !free) msg = "→ " + F().terr[ch][0] + " 칸" + (ch === "w" ? "(이동 끝)" : "");
+    var jzk = at(x, y); jzk = jzk && !free && tramp(t, jzk) ? jzk : null;
+    if (jzk) { u["tk." + jzk.id + ".hp"] = 0; u["tk." + jzk.id + ".out"] = "쓰러짐"; u["tk." + t.id + ".mv"] = t.g || 0; u["tk." + t.id + ".px"] = null; msg = (msg ? msg + " · " : "") + jzk.n + "을(를) 밟아 쓰러뜨렸다. 이동이 끝난다"; }
     if (DB.runTransaction && FV()) {
-      DB.runTransaction(function (tx) { return tx.get(ref()).then(function (d) { var tk = (d.data() || {}).tk || {}; Object.keys(tk).forEach(function (id) { if (id !== t.id && !tk[id].out && tk[id].x === x && tk[id].y === y) throw new Error("occupied"); }); tx.update(ref(), msg ? Object.assign({ log: FV().arrayUnion(ent(msg, trap ? "bad" : "sys", t.n)) }, u) : u); }); })
+      DB.runTransaction(function (tx) { return tx.get(ref()).then(function (d) { var tk = (d.data() || {}).tk || {}; Object.keys(tk).forEach(function (id) { if (id !== t.id && !(jzk && id === jzk.id) && !tk[id].out && tk[id].x === x && tk[id].y === y) throw new Error("occupied"); }); tx.update(ref(), msg ? Object.assign({ log: FV().arrayUnion(ent(msg, trap ? "bad" : "sys", t.n)) }, u) : u); }); })
         .catch(function (err) { toast(err && err.message === "occupied" ? "그 칸에 방금 다른 말이 들어왔어요" : "옮기지 못했어요 (" + (err && err.code || "오류") + ")"); });
     } else if (msg) say(msg, trap ? "bad" : "sys", u, t.n); else up(u);
   }
@@ -523,10 +543,11 @@
       useSkill(t, MODE.r, [here]); return;
     }
     if (here && !(MODE && (MODE.type === "move" || MODE.type === "place"))) { SEL = here.id; MODE = null; draw(true); return; }
-    if (t && ctrl(t) && MODE && (MODE.type === "move" || MODE.type === "place") && !here) {
+    if (t && ctrl(t) && MODE && (MODE.type === "move" || MODE.type === "place") && (!here || (MODE.type === "move" && !FREE && tramp(t, here)))) {
       if (MODE.type === "place" || FREE) { if (T().BLOCK[gr[y][x]] && !isGm()) { toast("들어갈 수 없는 칸이에요"); return; } MODE = null; moveTo(t, x, y, 0, true); return; }
       if (R.phase !== "move" || !myTurn(t)) { toast("이동은 이동 단계의 내 차례에만 해요. 밀기·당기기는 '자리 옮기기'를 쓰세요"); return; }
-      var b = T().reach(gr, t, Math.max(0, (t.g || 0) - (t.mv || 0)), { occ: function (ax, ay) { var k = at(ax, ay); return !!k && k.id !== t.id; } });
+      if (has(t, "빙결")) { toast("빙결된 동안은 이동할 수 없어요"); return; }
+      var b = T().reach(gr, t, mvLeft(t), { occ: occFor(t), stop: function (ax, ay) { return tramp(t, at(ax, ay)); } });
       if (b[x + "," + y] == null) { toast("이동이 모자라거나 막힌 칸이에요"); return; }
       moveTo(t, x, y, b[x + "," + y], false); return;
     }
@@ -535,9 +556,10 @@
   function onSide(ev) {
     var el = ev.target, b = el.closest("[data-b]"), t = tok(SEL), v;
     if (el.closest("[data-sel]")) { SEL = el.closest("[data-sel]").dataset.sel; MODE = null; draw(true); return; }
-    if (el.closest("[data-mobg]") && isGm()) { var gv = +el.closest("[data-mobg]").dataset.mobg, um = {}; toks().forEach(function (k) { if (!k.c && alive(k)) U(k.id, { g: gv, gs: true }, um); }); if (Object.keys(um).length) up(um); else toast("졸개가 없어요"); return; }
+    if (el.closest("[data-mobg]") && isGm()) { var gv = +el.closest("[data-mobg]").dataset.mobg, um = {}; toks().forEach(function (k) { if (!k.c && !k.jz && alive(k)) U(k.id, { g: gv, gs: true }, um); }); if (Object.keys(um).length) up(um); else toast("졸개가 없어요"); return; }
     if (el.closest("[data-emo]") && t && ctrl(t)) { if (t.emR === R.round || (t.sts || []).indexOf("망각") >= 0) return; var emt = tok((document.getElementById("bd-emt") || {}).value); if (!emt) return; var ev0 = +el.closest("[data-emo]").dataset.emo, cur0 = emt.em && emt.em.v || 0, nv = Math.max(-1, Math.min(1, cur0 + ev0)); var ue2 = U(t.id, { emR: R.round }); ue2["tk." + emt.id + ".em"] = nv ? { v: nv, by: t.n } : null; say("감정 수정 — " + t.n + " → " + emt.n + "의 다음 판정 " + (ev0 > 0 ? "+1" : "−1") + (cur0 && !nv ? " (걸려 있던 수정과 상쇄)" : cur0 === nv ? " (이미 최대 ±1)" : ""), "sys", ue2, t.n); return; }
     if (el.closest("[data-sgj]") && t && ctrl(t) && !t.sgj) { var sk2 = tok(el.closest("[data-sgj]").dataset.sgj); if (!sk2) return; toast("살기감지 — " + sk2.n + "의 공력은 " + sk2.g); up(U(t.id, { sgj: true, sgjT: sk2.id })); return; }
+    if (el.closest("[data-mks]") && t && ctrl(t)) { var mv0 = el.closest("[data-mks]").dataset.mks, mn0 = mv0.slice(1), o9 = {}, was9 = marksOf(t)[mn0] || 0; if (mn0 === "표식") o9.pm = Math.max(0, Math.min(3, was9 + (mv0[0] === "+" ? 1 : -1))); else o9["mks." + mn0] = Math.max(0, Math.min(3, was9 + (mv0[0] === "+" ? 1 : -1))); up(U(t.id, o9)); return; }
     if (el.closest("[data-g2]") && t && ctrl(t) && !t.bjn) { var g2 = +el.closest("[data-g2]").dataset.g2; say("백전노장 — 공력을 " + g2 + "(으)로 다시 정한다", "sys", U(t.id, { g: g2, bjn: true }), t.n); return; }
     if (el.closest("[data-g]") && t && ctrl(t)) { up(U(t.id, { g: +el.closest("[data-g]").dataset.g, gs: true })); return; }
     if (el.closest("[data-life]") && t && ctrl(t)) { var i = +el.closest("[data-life]").dataset.life, l = t.life.slice(); l[i] = l[i] ? 0 : 1; say(LIFE[i] + (l[i] ? " 회복" : " 상실") + " (♥" + (l.filter(Boolean).length + (t.ex || 0)) + ")", "sys", U(t.id, { life: l }), t.n); return; }
@@ -547,7 +569,7 @@
     if (act === "join") { if (ME.id) up({ mem: FV() ? FV().arrayUnion(ME.id) : (R.mem || []).concat([ME.id]) }); return; }
     if (!member()) return;
     if (act === "reveal" && isGm()) {
-      var live = toks().filter(alive), miss = live.filter(function (k) { return !k.gs; });
+      var live = toks().filter(alive), miss = live.filter(function (k) { return !k.gs && !k.jz; });
       if (miss.length && b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "아직 안 정한 말 " + miss.length + " · 그래도 공개"; return; }
       var u = { phase: "move", cur: nextCur(live.filter(function (k) { return k.gs; }), 7), pre: false }; if (!u.cur) { toast("공력을 정한 말이 없어요"); return; }
       miss.forEach(function (k) { U(k.id, { dn: true }, u); });
@@ -563,7 +585,9 @@
         if (alive(k)) {
           if (g[k.y][k.x] === "!") { dq.push({ ty: "집단전", n: 1, mn: "위험지", r: R.round + 1, g: 0 }); notes.push(k.n + " 위험지(집단전)"); }
           if (R.ter === "극지") { var c6 = d6(); if (c6 >= 5) { dq.push({ ty: "사격전", n: 1, mn: "극지", r: R.round + 1, g: 0 }); notes.push(k.n + " 극지 굴림 " + c6 + "(사격전 1점)"); } }
-          if ((k.sts || []).length) notes.push(k.n + " 상태이상 " + k.sts.join("·"));
+          if (has(k, "한기")) { var h6 = d6(); if (h6 >= 5) { dq.push({ ty: "사격전", n: 1, mn: "한기", r: R.round + 1, g: 0 }); notes.push(k.n + " 한기 굴림 " + h6 + "(사격전 1점)"); } }
+          if (has(k, "빙결") && (!k.ice || k.ice <= R.round)) { p.sts = k.sts.filter(function (z) { return z !== "빙결" && z !== "한기"; }); p.ice = 0; notes.push(k.n + " 빙결이 풀린다(한기도 함께)"); }
+          var left9 = p.sts || k.sts || []; if (left9.length) notes.push(k.n + " 상태이상 " + left9.join("·") + (left9.indexOf("외상") >= 0 ? "(외상은 해제 판정에 실패하면 접근전 1점)" : ""));
         }
         p.dq = dq; U(k.id, p, un);
       });
@@ -574,20 +598,21 @@
       if (act === "terroll") { var tr = d6(); say("전장표 " + tr + ": " + TERS[tr - 1], "sys", { ter: TERS[tr - 1] }, "판"); return; }
       if (act === "mkn-" || act === "mkn+") { up({ mkN: Math.max(0, (R.mkN || 0) + (act === "mkn+" ? 1 : -1)) }); return; }
       if (act === "mkl-" || act === "mkl+") { up({ mkL: Math.max(0, (R.mkL || 0) + (act === "mkl+" ? 1 : -1)) }); return; }
-      if (act === "mklroll") { var m4 = 2 + Math.floor(Math.random() * 4); say("마기 한계 1D4+1 → " + m4, "sys", { mkL: m4, mkN: 0 }, "판"); return; }
+      if (act === "mklroll") { var mb4 = +b.dataset.n || 0, m4 = 1 + mb4 + Math.floor(Math.random() * 4); say("마기 한계 1D4" + (mb4 ? "+" + mb4 : "") + " → " + m4, "sys", { mkL: m4, mkN: 0 }, "판"); return; }
       if (act === "genmap") { setMap(F().toRows(F().generate(F().setOf(R.set)))); return; }
       if (act === "edit") { MODE = MODE && MODE.type === "edit" ? null : { type: "edit", brush: "#", temp: false }; draw(true); return; }
       if (act === "code") { var rows2 = document.getElementById("bd-code").value.split(/\r?\n/).map(function (r) { return r.replace(/\s/g, ""); }).filter(Boolean); if (rows2.length !== 6 || rows2.some(function (r) { return r.length !== 6; })) { toast("맵 코드는 6줄, 줄마다 6글자여야 해요"); return; } setMap(rows2); return; }
     }
     if (act === "roll") { v = +document.getElementById("bd-tv").value || 0; var lb = document.getElementById("bd-lb").value.trim(), tt = t && ctrl(t) ? t : null; if (tt && tt.stun) { toast("주화입마라 판정할 수 없어요"); return; } var j2 = judge(v, tt && R.phase !== "plot" ? stunLine(tt) : 0, tt && !tt.c, 0, 0, tt); if (SECRET && isGm()) { if (JEM) { var ue = {}; up(ue); } toast((lb ? lb + " " : "") + j2.txt); draw(true); return; } say((lb ? lb + " " : "") + j2.txt, j2.ok === false ? "bad" : j2.ok ? "ok" : "", tt && j2.stun ? U(tt.id, { stun: true }) : {}); return; }
     if (act === "d6") { var r1 = d6(); if (SECRET && isGm()) { toast("1D6 → " + r1); return; } say("1D6 → " + r1); return; }
-    if (act === "addme") { var c = pcList()[+document.getElementById("bd-ch").value]; if (!c) { toast("인물지에서 캐릭터를 먼저 만들어 주세요"); return; } addTok({ n: c.name || "협객", o: ME.id, on: ME.name, s: document.getElementById("bd-sd").value, life: [1, 1, 1, 1, 1, 1], ex: (c.bg || []).some(function (n) { return /^강골/.test(n); }) ? 1 : 0, c: slim(c), cid: c.id || "" }); return; }
-    if (act === "addnpc" && isGm()) { var np = WX_GM_NPCS().filter(function (n) { return n.id === document.getElementById("bd-npc").value; })[0]; if (np) addTok({ n: np.n, o: ME.id, on: "GM", s: "B", life: [1, 1, 1, 1, 1, 1], ex: 0, c: slim(np.c), nid: np.id }); return; }
+    if (act === "addme") { var c = pcList()[+document.getElementById("bd-ch").value]; if (!c) { toast("인물지에서 캐릭터를 먼저 만들어 주세요"); return; } addTok({ n: c.name || "협객", o: ME.id, on: ME.name, s: document.getElementById("bd-sd").value, life: [1, 1, 1, 1, 1, 1], ex: exOf(c), c: slim(c), cid: c.id || "" }); return; }
+    if (act === "addnpc" && isGm()) { var np = WX_GM_NPCS().filter(function (n) { return n.id === document.getElementById("bd-npc").value; })[0]; if (np) addTok({ n: np.n, o: ME.id, on: "GM", s: "B", life: [1, 1, 1, 1, 1, 1], ex: exOf(np.c) + (np.grade === "두목" ? toks().filter(function (k) { return k.s === "A" && k.c && !k.out; }).length : 0), c: slim(np.c), nid: np.id }); return; }
     if (act === "addmob" && isGm()) {
       var nm = document.getElementById("bd-mn").value.trim() || "졸개", cnt = Math.max(1, Math.min(8, +document.getElementById("bd-mc").value || 1)), hp = Math.max(1, +document.getElementById("bd-mh").value || 1), tv = Math.max(2, Math.min(12, +document.getElementById("bd-mt").value || 7)), i2 = 0;
       (function nx() { if (i2 >= cnt) return; i2++; addTok({ n: cnt > 1 ? nm + i2 : nm, o: ME.id, on: "GM", s: "B", hp: hp, tv: tv }).then(nx); })(); return;
     }
     if (!t || !ctrl(t)) return;
+    if (act === "addjz") { var pr = b.dataset.p === "1", ax = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(function (d) { return [t.x + d[0], t.y + d[1]]; }).filter(function (q) { return q[0] >= 0 && q[1] >= 0 && q[0] < N && q[1] < N && !T().BLOCK[grid()[q[1]][q[0]]] && !at(q[0], q[1]); })[0]; if (!ax) { toast("인접한 빈 칸이 없어요"); return; } addTok({ n: t.n + (pr ? "의 표물" : "의 종자"), o: t.o, on: t.on || "", s: t.s, hp: pr ? 2 : 1, tv: 0, jz: true, jzp: pr, own: t.id }, ax); return; }
     if (act === "move") { MODE = MODE && MODE.type === "move" ? null : { type: "move" }; draw(true); }
     else if (act === "place") { MODE = MODE && MODE.type === "place" ? null : { type: "place" }; INFO = "옮길 칸을 누르세요(비용 없음)."; draw(true); }
     else if (act === "undo" && t.px != null) { up(U(t.id, { x: t.px, y: t.py, mv: t.pmv || 0, mc: t.pmc || 0, px: null })); }
@@ -596,9 +621,9 @@
     else if (act === "usemulti" && MODE && MODE.type === "skill") { var tg = (MODE.tg || []).map(tok).filter(Boolean); if (!tg.length) { toast("대상을 고르세요"); return; } useSkill(t, MODE.r, tg); }
     else if (act === "hp-" || act === "hp+") { v = Math.max(0, (t.hp || 0) + (act === "hp+" ? 1 : -1)); say("생명력 " + v, "sys", U(t.id, { hp: v }), t.n); }
     else if (act === "ex-" || act === "ex+") up(U(t.id, { ex: Math.max(0, (t.ex || 0) + (act === "ex+" ? 1 : -1)) }));
-    else if (/^(mk|ks|pm)[-+]$/.test(act)) { var key = act.slice(0, 2), o2 = {}; o2[key] = Math.max(0, (t[key] || 0) + (act.slice(2) === "+" ? 1 : -1)); if (key === "mk") say("마기 " + o2.mk, "sys", U(t.id, o2), t.n); else up(U(t.id, o2)); }
+    else if (/^(mk|ks)[-+]$/.test(act)) { var key = act.slice(0, 2), o2 = {}; o2[key] = Math.max(0, (t[key] || 0) + (act.slice(2) === "+" ? 1 : -1)); if (key === "mk") say("마기 " + o2.mk, "sys", U(t.id, o2), t.n); else up(U(t.id, o2)); }
     else if (act === "stx") up(U(t.id, { sts: (t.sts || []).filter(function (s) { return s !== b.dataset.s; }) }));
-    else if (act === "cure") { if (t.stun) { toast("주화입마라 판정할 수 없어요"); return; } var s = b.dataset.s, jc = judge(TN(t, CURE[s]), R.phase === "plot" ? 0 : stunLine(t), !t.c, 0, 0, t), uc = jc.ok ? U(t.id, { sts: (t.sts || []).filter(function (z) { return z !== s; }) }) : jc.stun ? U(t.id, { stun: true }) : {}; say(s + " 해제 《" + CURE[s] + "》 " + jc.txt, jc.ok ? "ok" : "bad", uc, t.n); }
+    else if (act === "cure") { if (t.stun) { toast("주화입마라 판정할 수 없어요"); return; } var s = b.dataset.s, jc = judge(TN(t, CURE[s]), R.phase === "plot" ? 0 : stunLine(t), !t.c, 0, 0, t), uc = jc.ok ? U(t.id, { sts: (t.sts || []).filter(function (z) { return z !== s && !(s === "한기" && z === "빙결"); }) }) : jc.stun ? U(t.id, { stun: true }) : {}; if (!jc.ok && s === "외상") uc["tk." + t.id + ".dq"] = (t.dq || []).concat([{ ty: "접근전", n: 1, mn: "외상", r: R.round, g: 0 }]); say(s + " 해제 《" + CURE[s] + "》 " + jc.txt + (!jc.ok && s === "외상" ? " — 외상으로 접근전 1점" : ""), jc.ok ? "ok" : "bad", uc, t.n); }
     else if (act === "stroll") { var s6 = d6(), st = STS[s6 - 1], sts = (t.sts || []).slice(); if (sts.indexOf(st) < 0) sts.push(st); say("상태이상표 " + s6 + ": " + st, "bad", U(t.id, { sts: sts }), t.n); }
     else if (act === "resheet") { var nc = pcList().filter(function (x) { return x.id === t.cid; })[0]; if (nc) { up(U(t.id, { c: slim(nc), n: nc.name || t.n })); toast("시트를 다시 읽었어요"); } else toast("이 기기에서 그 캐릭터를 찾지 못했어요"); }
     else if (act === "del") { if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "한 번 더 누르면 뺌"; return; } var tk = Object.assign({}, R.tk); delete tk[t.id]; SEL = ""; MODE = null; say(t.n + " 퇴장", "sys", { tk: tk, pd: (R.pd || []).filter(function (p) { return p.a !== t.id && p.b !== t.id; }) }, "판"); }
@@ -621,7 +646,8 @@
     else if (f === "brush" && MODE) MODE.brush = el.value; else if (f === "temp" && MODE) MODE.temp = el.checked;
     else if (f === "st" && t && ctrl(t)) up(U(t.id, { st: el.value.slice(0, 40) }));
     else if ((f === "pair" || f === "decl") && t && ctrl(t)) { var o3 = {}, nk = tok(el.value); o3[f] = el.value; say((f === "pair" ? "짝: " : "예고한 표적: ") + (nk ? nk.n : "없음"), "sys", U(t.id, o3), t.n); }
-    else if (f === "addst" && t && ctrl(t) && el.value) { var sts = (t.sts || []).slice(); if (sts.indexOf(el.value) < 0) sts.push(el.value); say("상태이상 " + el.value, "bad", U(t.id, { sts: sts }), t.n); }
+    else if (f === "addmk" && t && ctrl(t) && el.value) { var om = {}; om["mks." + el.value] = 1; up(U(t.id, om)); }
+    else if (f === "addst" && t && ctrl(t) && el.value) { var sts = (t.sts || []).slice(); if (el.value === "한기" && has(t, "한기") && !has(t, "빙결")) { sts.push("빙결"); say("한기가 겹쳐 빙결", "bad", U(t.id, { sts: sts, ice: R.round + 1 }), t.n); return; } if (el.value === "빙결") { say("빙결", "bad", U(t.id, { sts: has(t, "빙결") ? sts : sts.concat(["빙결"]), ice: R.round + 1 }), t.n); return; } if (sts.indexOf(el.value) < 0) sts.push(el.value); say("상태이상 " + el.value, "bad", U(t.id, { sts: sts }), t.n); }
     else if (isGm() && f === "ter") say("전장: " + el.value, "sys", { ter: el.value }, "판");
     else if (isGm() && f === "pre") up({ pre: el.checked });
     else if (isGm() && f === "set") setMap(F().setOf(el.value).maps[0].rows, el.value);

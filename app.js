@@ -58,7 +58,28 @@ var LEVELS = ["삼류", "이류", "일류", "절정", "화경", "현경"];
 /* 소성(룰북 '성장'): 다음 경지에서 늘어나는 것 하나를 미리 받는다. c.so = "sk"|"mg"|"bg"|"og"|"mod" */
 var SO_KEYS = [["sk", "특기"], ["mg", "무공"], ["bg", "배경 장점"], ["og", "오의"], ["mod", "오의개조 점수"]];
 function soOpts(lv) { var nx = nextLv(lv); if (!nx) return []; return SO_KEYS.filter(function (k) { return LIMITS[nx][k[0]] > LIMITS[lv][k[0]]; }); }
-function limOf(c) { var L = Object.assign({}, LIMITS[c.lv] || LIMITS["삼류"]); if (c.so && soOpts(c.lv).some(function (k) { return k[0] === c.so; })) L[c.so] += 1; return L; }
+function limOf(c) { var L = Object.assign({}, LIMITS[c.lv] || LIMITS["삼류"]); if (c.so && soOpts(c.lv).some(function (k) { return k[0] === c.so; })) L[c.so] += 1; L.mg0 = L.mg; if (hasBgN(c, "군소문파 전인")) L.mg += 1; if (hasBgN(c, "술법실험")) L.mg += 1; return L; }
+function hasBgN(c, n) { return (c.bg || []).some(function (x) { return String(x).indexOf(n) === 0; }); }
+function hasMgN(c, n) { return (c.mg || []).some(function (x) { return String(x).indexOf(n) === 0; }); }
+/* 보급품 한도: 3개. 가산 5개, 무일푼 2개, 목우유마 +2 */
+function supCap(c) { return (hasBgN(c, "가산") ? 5 : hasBgN(c, "무일푼") ? 2 : 3) + (hasMgN(c, "목우유마") ? 2 : 0); }
+/* 익힌 무공 가운데 율령에 어긋나는 것 */
+function mgIssues(c) {
+  var high = [], magic = [], miss = [], other = [], secret = [], up = hasBgN(c, "등천주") ? 1 : 0;
+  (c.mg || []).forEach(function (n) {
+    var r = find(DATA.muk, n), b = splitName(n)[0]; if (!r.lv) { miss.push(b); return; }
+    var d = lvIdx(r.lv) - lvIdx(c.lv);
+    if (d === 1 && up && r.s === "무당파") up = 0; else if (d > 0) high.push(b + "(" + r.lv + ")");
+    if (r.s === "마공") magic.push(b); else if (r.s === "비급") secret.push(b); else if (!isGeneral(r) && !schoolMatch(r, c)) other.push(r);
+  });
+  var spell = (DATA.skills || []).filter(function (x) { return x.f === "술법"; }).map(function (x) { return x.n; }), left = other.slice();
+  function use(k, ok) { for (; k > 0; k--) { var i = left.findIndex(ok); if (i < 0) return; left.splice(i, 1); } }
+  if (hasMgN(c, "객경공")) use(1, function (r) { return r.g === "오대문파"; });
+  if (hasBgN(c, "술법실험")) use(1, function (r) { return spell.indexOf(r.sk) >= 0; });
+  if (hasBgN(c, "유맥") && c.group !== "실전문파") { var one = (left.filter(function (r) { return r.g === "실전문파"; })[0] || {}).s; use(2, function (r) { return r.g === "실전문파" && r.s === one; }); }
+  use((hasBgN(c, "비급") ? 1 : 0) + (hasBgN(c, "잡학무공") ? 2 : 0), function () { return true; });
+  return { high: high, magic: magic, miss: miss, secret: secret, other: left.map(function (r) { return splitName(r.n)[0] + "(" + r.s + ")"; }) };
+}
 function yeonCap(lv) { var i = LEVELS.indexOf(lv); return 3 + (i >= 3 ? 1 : 0) + (i >= 5 ? 1 : 0); }
 var LIMITS = {
   "삼류": { exp: 0, sk: 5, mg: 4, og: 0, mod: 0, bg: 1 },
@@ -70,7 +91,7 @@ var LIMITS = {
 };
 var FIELDS = ["병기", "외공", "내공", "강호", "지략", "술법"];
 var GROUPS = {
-  "오대문파": { field: "내공", schools: { "무당파": ["도력", "검"], "소림사": ["법력", "권"], "곤륜파": ["운기", "신법"], "화산파": ["양기", "검"], "개방": ["발경", "봉", "정보"] } },
+  "오대문파": { field: "내공", schools: { "무당파": ["도력", "검"], "소림사": ["법력", "권"], "곤륜파": ["운기", "신법"], "화산파": ["양기", "검"], "개방": ["발경", "정보"] } },
   "오대세가": { field: "병기", schools: { "남궁세가": ["검", "경제력"], "사천당가": ["암기", "독술"], "제갈세가": ["선", "진법"], "하북팽가": ["도", "근력"], "산동악가": ["창", "병법"] } },
   "정사지간": { field: "지략", schools: { "무림맹": ["조사", "화술"], "상회": ["계략", "상술"], "표국": ["지리", "중단전"], "낭인": ["무공학", "간파"], "금의위/동창": ["추적", "점혈"] } },
   "사도오천": { field: "강호", schools: { "패검종": ["기세", "단련"], "암야전": ["잠행", "궁"], "군마녹림": ["인맥", "부"], "장강수로채": ["도구", "삭"], "흑상": ["기만", "손놀림"] } },
@@ -158,6 +179,8 @@ function route() {
   [].forEach.call(document.querySelectorAll("#tabs a"), function (a) {
     if (a.getAttribute("href") === "#" + topRoute(h)) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
+  var curTab = document.querySelector('#tabs a[aria-current="page"]'), tabBox = $("#tabs");
+  if (curTab && tabBox && tabBox.scrollWidth > tabBox.clientWidth) tabBox.scrollLeft = curTab.offsetLeft - tabBox.offsetLeft - (tabBox.clientWidth - curTab.offsetWidth) / 2;
   stopHero();
   view.className = "wrap" + (h === "home" ? " home" : "");
   if (h === "home") renderHome();
@@ -331,7 +354,7 @@ function renderInn() {
     var go = $("#in-go"); go.disabled = true;
     store("wx-alias", a);
     var mine = GB.filter(function (d) { return d.id === MY_ID; })[0];
-    var posts = (mine && mine.posts || []).concat([{ alias: a, text: m, at: new Date().toISOString() }]).slice(-30);
+    var posts = (mine && mine.posts || []).concat([{ alias: a, text: m, at: new Date().toISOString() }]).slice(-200);
     DBH.doc("guestbook/" + MY_ID).set({ posts: posts }).then(function () {
       go.disabled = false; $("#in-m").value = ""; $("#in-note").textContent = ""; toast("남겼어요");
     }, function (err) {
@@ -933,8 +956,8 @@ function moveRulesHtml() {
   var L = (window.ZONES && ZONES.links) || {};
   var rows = Object.keys(L).map(function (k) { return '<tr><th><span class="lk-s ' + k + '"></span>' + esc(L[k][0]) + "</th><td>" + esc(L[k][1]) + "</td></tr>"; }).join("");
   var items = [
-    ["한 번에 한 구역", "이동은 길로 이어진 구역 하나로 한다. 경공로는 판정에 성공하면 구역 하나를 건너뛰어 두 칸을 간다."],
-    ["이동하는 때", "위 규칙대로 모든 PL이 동의했을 때나 사건이 일어났을 때 옮긴다. 전투 중에는 구역을 옮기지 않는다."],
+    ["한 턴에 한 구역", "PC는 자기 턴에 판정하기 전, 길로 이어진 이웃 구역 하나로 옮길 수 있다. 일행이 흩어져도 된다. 턴도 마기도 들지 않는다."],
+    ["길 판정", "험로는 《경공》·《보법》·《지리》 가운데 하나로, 경공로는 《경공》으로 판정한다. 실패하면 그 턴에는 옮기지 못하지만 특기 판정은 할 수 있다. 전투 중에는 구역을 옮기지 않는다."],
     ["같은 구역", "같은 구역에 있는 캐릭터끼리만 한 자리에 모이고 전투할 수 있다. 전투는 전투 규칙(6×6 그리드)을 따른다."],
     ["지역 사이", "객잔과 객잔은 대로, 나루와 나루는 수로(물길이 지나는 지역끼리), 산야와 산야는 험로로 이어진다. 관문이나 바닷길처럼 지역마다 따로 이웃 지역과 이어진 구역도 있다."],
     ["특별 지역", "문파 본산, 명승, 세외는 지역 지도의 입구 구역에서 들어간다. 순천부·남경·개봉부·서안부·성도부·항주는 성도 구역 자체가 입구다."],
@@ -946,7 +969,7 @@ function moveRulesHtml() {
     '<ul class="rl">' + items + '</ul><div class="tablewrap"><table class="rbx-links"><tbody>' + rows + "</tbody></table></div></aside>";
 }
 function attachMoveRules(doc) {
-  var li = [].filter.call(doc.querySelectorAll("ul.rl > li"), function (x) { return /^이동\s*[:：]?/.test(x.textContent.trim()); })[0];
+  var li = [].filter.call(doc.querySelectorAll("ul.rl > li"), function (x) { return /^이동\s*[:：]?.*이웃 구역/.test(x.textContent.trim()); })[0];
   if (!li) return;
   var ul = li.parentNode, rest = document.createElement("ul"); rest.className = "rl";
   while (li.nextSibling) rest.appendChild(li.nextSibling);
@@ -1037,7 +1060,7 @@ function mukCard(r) {
 function renderMugong() {
   var R = DATA.muk, initS = (store("wx-f-muk") || {}).s || "";
   dbPage({
-    key: "muk", route: "mugong", desc: "이름이나 효과 문구로 찾고, 문파·종류·경지·지정특기로 거릅니다.", rows: R,
+    key: "muk", route: "mugong", desc: "이름이나 효과 문구로 찾고, 문파·종류·경지·지정특기로 거릅니다. 효과 글의 '인접'은 앞뒤·양옆 네 칸입니다(대각선은 아닙니다).", rows: R,
     filters: function (s) {
       return '<div class="field"><label for="f-q">검색 (이름·효과)</label><input id="f-q" type="search" data-f="q" value="' + esc(s.q || "") + '" placeholder="예: 내상, 유리점"></div>' +
         '<div class="field"><label for="f-g">문파 계열</label><select id="f-g" data-f="g">' + opts(uniq(R.map(function (r) { return r.g; })), s.g) + "</select></div>" +
@@ -1054,13 +1077,13 @@ function renderMugong() {
     },
     match: function (r, s) {
       return q(r, s, ["n", "e"]) && (!s.g || r.g === s.g) && (!s.s || r.s === s.s) &&
-        (!s.t || !s.t.length || s.t.indexOf(r.t) >= 0) && (!s.lv || !s.lv.length || s.lv.indexOf(r.lv) >= 0) && (!s.sk || r.sk === s.sk);
+        (!s.t || !s.t.length || s.t.indexOf(r.t) >= 0) && (!s.lv || !s.lv.length || s.lv.indexOf(r.lv) >= 0) && (!s.sk || String(r.sk || "").replace(/ 중 1$/, "").split("·").indexOf(s.sk) >= 0 || (/ 중 1$/.test(r.sk || "") && (DATA.skills || []).some(function (x) { return x.n === s.sk && x.f + " 중 1" === r.sk; })));
     },
     top: function (s, rows) {
       var sch = s.s || (rows.length && rows.every(function (r) { return r.s === rows[0].s; }) ? rows[0].s : "");
       var E = (window.WX_ENGINES || {})[sch]; if (!E) return "";
       return '<div class="eng-head"><div class="eng-k">' + esc(sch) + ' · ' + esc(E[0]) + '</div><div class="eng-n">' + esc(E[1]) + '</div><p>' + esc(E[2]) + '</p>' +
-        (/^(기세|표식)$/.test(E[0]) ? '<p class="hint">기세·표식은 같은 이름끼리 3까지 쌓이고 전투가 끝나면 사라진다(룰북 \'진행 → 전투\').</p>' : "") + "</div>";
+        (/^(기세|표식)$/.test(E[0]) ? '<p class="hint">기세·표식은 같은 이름끼리 3까지 쌓이고 전투가 끝나면 사라진다(율령 \'전투 › 판정과 대미지\').</p>' : "") + "</div>";
     },
     card: mukCard
   });
@@ -1119,7 +1142,7 @@ function renderMods() {
 function modFits(m, form) { if (!m.tgt || m.tgt.indexOf("모든") >= 0) return true; if (window.WX_OG && WX_OG.fitsTgt) return WX_OG.fitsTgt(m.tgt, form); return m.tgt.indexOf(form) >= 0; }
 
 /* ───────── 캐릭터 빌더 ───────── */
-function blankChar() { return { id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: "", alias: "", lv: "삼류", group: "", school: "", skills: [], mg: [], bg: [], items: {}, money: 0, ougi: [], ogVer: 4, mkVer: (window.WX_MK_VER || 3), notes: "", other: false, gapManual: false, gaps: [], wrapH: false, wrapV: false, exp: 0, expLog: [], status: "플레이 중", portrait: "", pub: false, rel: [], atk: "", ilj: "", yeon: [], yeonX: 0, so: "" }; }
+function blankChar() { return { id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: "", alias: "", lv: "삼류", group: "", school: "", skills: [], mg: [], bg: [], items: {}, money: 0, ougi: [], ogVer: 4, mkVer: (window.WX_MK_VER || 3), notes: "", other: false, gapManual: false, gaps: [], wrapH: false, wrapV: false, exp: 0, expLog: [], status: "플레이 중", portrait: "", pub: false, rel: [], atk: "", gear: "", ilj: "", yeon: [], yeonX: 0, so: "" }; }
 var STATUSES = ["플레이 중", "쉬는 중", "은퇴", "사망"];
 /* 예전에 만든 캐릭터에도 새 칸을 채운다 */
 var BASIC_ATK = "접근전 공격";
@@ -1257,12 +1280,13 @@ function renderBuilder() {
     '<div class="bgcols"><div class="bgcol"><div class="step-h"><h3>장점</h3><span id="q-pro"></span></div><div class="picker" id="b-bgp"></div></div>' +
     '<div class="bgcol"><div class="step-h"><h3>단점</h3><span id="q-con"></span></div><div class="picker" id="b-bgc"></div></div></div></section>' +
 
-    '<section class="step"><div class="step-h"><h2>보급품</h2>' + quota(supN, 3) + '</div><p class="hint">처음 만들 때 3개까지 고를 수 있어요.</p><div class="row2" id="b-items">' +
+    '<section class="step"><div class="step-h"><h2>보급품</h2>' + quota(supN, supCap(c)) + '</div><p class="hint">처음 만들 때 ' + supCap(c) + '개까지 고를 수 있어요.</p><div class="row2" id="b-items">' +
     supplies.map(function (s) {
       var n = c.items[s.n] || 0;
-      return '<div class="field"><span class="lbl">' + esc(s.n) + (s.p ? " · " + esc(s.p) : "") + '</span><div class="stepper"><button type="button" class="btn small" data-it="' + esc(s.n) + '" data-d="-1" aria-label="' + esc(s.n) + ' 빼기">−</button><span>' + n + '</span><button type="button" class="btn small" data-it="' + esc(s.n) + '" data-d="1" aria-label="' + esc(s.n) + ' 더하기"' + (supN >= 3 ? " disabled" : "") + '>＋</button></div><span class="hint">' + esc(s.e) + "</span></div>";
+      return '<div class="field"><span class="lbl">' + esc(s.n) + (s.p ? " · " + esc(s.p) : "") + '</span><div class="stepper"><button type="button" class="btn small" data-it="' + esc(s.n) + '" data-d="-1" aria-label="' + esc(s.n) + ' 빼기">−</button><span>' + n + '</span><button type="button" class="btn small" data-it="' + esc(s.n) + '" data-d="1" aria-label="' + esc(s.n) + ' 더하기"' + (supN >= supCap(c) ? " disabled" : "") + '>＋</button></div><span class="hint">' + esc(s.e) + "</span></div>";
     }).join("") + "</div>" +
-    '<div class="field money"><label for="b-money">소지금 (엽전, 냥)</label><input id="b-money" type="number" min="0" step="1" inputmode="numeric" value="' + (Number(c.money) || 0) + '"><span class="hint">보급품·도구를 사고 남은 엽전이에요.</span></div></section>' +
+    '<div class="field money"><label for="b-money">소지금 (엽전, 냥)</label><input id="b-money" type="number" min="0" step="1" inputmode="numeric" value="' + (Number(c.money) || 0) + '"><span class="hint">보급품·도구를 사고 남은 엽전이에요.</span></div>' +
+    '<div class="field"><label for="b-gear">영약·도구·기보</label><textarea id="b-gear" rows="2" placeholder="한 줄에 하나씩. 예: 해독단 1, 호심경">' + esc(c.gear || "") + "</textarea></div></section>" +
 
     '<section class="step"><div class="step-h"><h2>오의</h2>' + quota(c.ougi.length, L.og) + "</div>" +
     (L.og ? "" : '<p class="hint">오의는 이류부터 가질 수 있어요.</p>') +
@@ -1281,7 +1305,7 @@ function renderBuilder() {
     var t = ($("#b-mq").value || "").toLowerCase();
     var rows = DATA.muk.filter(function (r) {
       if (r.n === BASIC_ATK) return false;
-      if (lvIdx(r.lv) > lvIdx(c.lv) && c.mg.indexOf(r.n) < 0) return false;
+      if (lvIdx(r.lv) > lvIdx(c.lv) + (r.s === "무당파" && hasBgN(c, "등천주") ? 1 : 0) && c.mg.indexOf(r.n) < 0) return false;
       if (!(isGeneral(r) || schoolMatch(r, c) || c.other || c.mg.indexOf(r.n) >= 0)) return false;
       return !t || (r.n + " " + r.e).toLowerCase().indexOf(t) >= 0;
     });
@@ -1348,6 +1372,7 @@ function renderBuilder() {
   $("#b-name").oninput = function (e) { c.name = e.target.value; save(); drawSheet(c); var o = $("#b-char").selectedOptions[0]; if (o) o.textContent = c.name || "이름 없는 협객"; };
   $("#b-alias").oninput = function (e) { c.alias = e.target.value; save(); drawSheet(c); };
   $("#b-notes").oninput = function (e) { c.notes = e.target.value; save(); drawSheet(c); };
+  $("#b-gear").oninput = function (e) { c.gear = e.target.value; save(); drawSheet(c); };
   $("#b-money").oninput = function (e) { c.money = Math.max(0, Math.floor(Number(e.target.value) || 0)); save(); drawSheet(c); };
   $("#b-lv").onchange = function (e) { c.lv = e.target.value; rerender(); };
   $("#b-group").onchange = function (e) { c.group = e.target.value; c.school = ""; rerender(); };
@@ -1426,13 +1451,24 @@ function checks(c) {
     add(inField >= 2, g.field + " 분야 특기 " + inField + "개 (2개 이상)");
   }
   if (g && g.needBg && c.school) add(c.bg.indexOf(g.needBg) >= 0, "배경 장점 「" + g.needBg.replace(/\(.*$/, "") + "」(" + c.group + "로 시작하려면 반드시)");
-  add(c.mg.length === L.mg, "무공 " + c.mg.length + "/" + L.mg + " (접근전 공격 빼고)");
+  add(c.mg.length >= L.mg0 && c.mg.length <= L.mg, "무공 " + c.mg.length + "/" + L.mg + " (접근전 공격 빼고)");
+  var mi = mgIssues(c);
+  if (mi.high.length) add(false, "자기 경지보다 높은 무공: " + mi.high.join(", "));
+  if (mi.other.length) add(false, "허락하는 배경·무공이 없는 다른 문파 무공: " + mi.other.join(", ") + " (문파 전향으로 남긴 독문 무공이면 GM과 확인)");
+  if (mi.magic.length) add(mi.magic.length < 2, "마공 " + mi.magic.length + ": " + mi.magic.join(", ") + " (마기폭주로 바꾼 것만 익힌다. GM과 확인)");
+  if (mi.secret.length) add(true, "비급 무공: " + mi.secret.join(", ") + " (그 비급을 얻었는지 GM과 확인)");
+  if (mi.miss.length) add(false, "무공록에 없는 무공: " + mi.miss.join(", "));
+  var badBg = c.bg.filter(function (n) { var r = find(DATA.bg, n); return !r.t || !(isGeneral(r) || schoolMatch(r, c)); });
+  if (badBg.length) add(false, "고를 수 없는 배경: " + badBg.map(function (n) { return splitName(n)[0]; }).join(", "));
+  if (hasBgN(c, "유맥") && c.group === "실전문파") add(false, "「유맥」은 실전문파가 아닌 캐릭터만 고른다");
+  var yS = (c.yeon || []).reduce(function (a, y) { return a + (Number(y.p) || 0); }, 0), yC = yeonCap(c.lv) + (Number(c.yeonX) || 0);
+  if (yS) add(yS <= yC, "거두의 연 " + yS + "/" + yC);
   add(!!c.atk, c.atk ? "접근전 공격 《" + c.atk + "》" : "접근전 공격 지정특기를 고르세요");
   var pc = bgSplit(c);
   add(pc[0].length <= L.bg, "배경 장점 " + pc[0].length + "/" + L.bg + " (안 골라도 됨)");
   add(pc[1].length === pc[0].length, "배경 단점 " + pc[1].length + "/" + pc[0].length + " (장점 수만큼)");
   var sup = Object.keys(c.items).reduce(function (a, k) { return a + c.items[k]; }, 0);
-  add(sup <= 3, "보급품 " + sup + "/3");
+  add(sup <= supCap(c), "보급품 " + sup + "/" + supCap(c));
   if (L.og) add(c.ougi.length === L.og, "오의 " + c.ougi.length + "/" + L.og);
   c.ougi.forEach(function (o, i) {
     var s = 0, w = 0;
@@ -1454,6 +1490,7 @@ function sheetText(c) {
   c.bg.forEach(function (n) { var r = find(DATA.bg, n); L.push("- " + r.n + " [" + (r.t || "") + "] " + r.e); });
   var it = Object.keys(c.items);
   if (it.length) { L.push(""); L.push("■ 보급품"); it.forEach(function (n) { L.push("- " + n + " ×" + c.items[n]); }); }
+  if (c.gear) { L.push(""); L.push("■ 영약·도구·기보"); L.push(c.gear); }
   L.push(""); L.push("■ 소지금: " + (Number(c.money) || 0) + "냥");
   if (c.ougi.length) {
     L.push(""); L.push("■ 오의");
@@ -1487,6 +1524,7 @@ function sheetBody(c) {
     ((c.ougi || []).length ? "<div><h4>오의</h4><ul>" + c.ougi.map(function (o) { return "<li><b>" + esc(o.name || "무명 오의") + "</b> 《" + esc(o.skill || "?") + "》 " + esc(o.form || "") + ((o.mods || []).length ? '<div class="eff">' + o.mods.map(esc).join(", ") + "</div>" : "") + "</li>"; }).join("") + "</ul></div>" : "") +
     ((c.expLog || []).length ? "<div><h4>경험치 기록</h4><ul class=\"xplog\">" + c.expLog.slice(-6).reverse().map(function (x) { return "<li><b>" + (x.n > 0 ? "+" : "") + x.n + "</b> " + esc(x.why || "") + ' <span class="hint">' + esc(fmtDate(x.at)) + "</span></li>"; }).join("") + "</ul></div>" : "") +
     ((c.rel || []).length ? "<div><h4>인물·감정</h4><ul>" + c.rel.map(function (r) { var neg = EMO_NEG.indexOf(r.emo) >= 0; return "<li><b>" + esc(r.n || "이름 없음") + "</b> " + (r.emo ? '<span class="emo ' + (neg ? "neg" : "pos") + '">' + esc(r.emo) + (neg ? " −1" : " +1") + "</span>" : "") + ((r.home || r.secret || r.og || r.note) ? '<div class="eff">' + [r.home ? "거처 앎" : "", r.secret ? "비밀 앎" : "", r.og ? "오의: " + esc(r.og) : "", esc(r.note || "")].filter(Boolean).join(" · ") + "</div>" : "") + "</li>"; }).join("") + "</ul></div>" : "") +
+    (c.gear ? '<div><h4>영약·도구·기보</h4><div class="eff" style="white-space:pre-wrap">' + esc(c.gear) + "</div></div>" : "") +
     (c.ilj ? '<div><h4>일절</h4><div class="eff">' + esc(c.ilj) + "</div></div>" : "") +
     ((c.yeon || []).length ? '<div><h4>거두의 연</h4><div class="eff">' + c.yeon.map(function (y) { return esc((y.n || "?") + " · " + (y.k || "긍정") + " " + (Number(y.p) || 1)); }).join("<br>") + "</div></div>" : "") +
     (c.notes ? '<div><h4>메모</h4><div class="eff" style="white-space:pre-wrap">' + esc(c.notes) + "</div></div>" : "");
