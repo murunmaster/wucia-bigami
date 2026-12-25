@@ -180,7 +180,7 @@
   /* 독 무공: 독 표식을 거는 무공(내독체질) */
   function isPoison(a) { return !!a && (a.cl || []).some(function (c) { return c.effs.some(function (e) { return /^(mk|mkpop|mkdm)$/.test(e.key) && /^독/.test(String(e.arg || "")); }); }); }
   function isMon(f) { return f.grade === "이물" || (f.c && (f.c.kind === "괴력난신" || f.c.group === "괴력난신")) || !!f.yoka || f.buffs.some(function (b) { return b.key === "yoka" || b.key === "sealed"; }); }
-  function isMg(f) { return f.grade === "이물" || !!f.yoka || f.buffs.some(function (b) { return b.key === "yoka" || b.key === "sealed"; }) || f.mgs.some(function (m) { return m.r.s === "마공"; }); }
+  function isMg(f) { return f.grade === "이물" || !!f.yoka || f.buffs.some(function (b) { return b.key === "yoka" || b.key === "sealed"; }) || f.mgs.some(function (m) { return m.r.s === "마공" || /^마공\./.test(m.r.e || ""); }); }
 
   /* 판정치: 잃은 분야와 마비된 특기는 기준에서 뺀다 */
   function tnOf(f, sk) {

@@ -82,6 +82,7 @@
     var memo = [
       (c.alias ? "[" + c.alias + "] " : "") + (c.school || "문파 미정") + " · " + c.lv,
       "특기: " + ((c.skills || []).map(function (s) { return "《" + s + "》"; }).join(" ") || "—"),
+      Number(c.sim) && c.group !== "천마신교" && c.group !== "세외" ? "입마: 심마 " + c.sim + " (속삭임 하루 " + c.sim + "번)" : "",
       (c.bg || []).length ? "배경: " + c.bg.map(bare).join(", ") : "",
       it.length ? "보급품: " + it.map(function (n) { return bare(n) + "×" + c.items[n]; }).join(", ") : "",
       c.gear ? "지닌 것: " + one(c.gear) : "",
@@ -90,7 +91,7 @@
     ].filter(Boolean).join("\n");
     return { kind: "character", data: {
       name: c.name || "이름 없는 협객", memo: memo, initiative: 0, externalUrl: location.href.split("#")[0],
-      status: [{ label: "생명력", value: life, max: life }, { label: "공력", value: 0, max: 6 }, { label: "마기", value: 0, max: 0 }],
+      status: [{ label: "생명력", value: life, max: life }, { label: "공력", value: 0, max: 6 }, { label: "마기", value: 0, max: 0 }].concat(Number(c.sim) && c.group !== "천마신교" && c.group !== "세외" ? [{ label: "심마", value: Number(c.sim), max: 3 }, { label: "속삭임", value: Number(c.sim), max: Number(c.sim) }] : []),
       params: [{ label: "경지", value: String(c.lv || "") }, { label: "문파", value: String(c.school || "") }, { label: "소지금", value: (Number(c.money) || 0) + "냥" }, { label: "잃은 분야", value: "" }, { label: "상태이상", value: "" }],
       commands: palette(c)
     } };
