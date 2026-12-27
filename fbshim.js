@@ -80,7 +80,7 @@ window.WX_FB = true;
         /* GM 꾸러미(gmpack): 조각을 통째로 바꾼다. 다른 자료는 건드리지 않는다 */
         var pk = docs.filter(function (d) { return /^gmpack\//.test(d.path || ""); });
         if (pk.length && pk.length === docs.length) {
-          if (!confirm("GM 꾸러미(던전 속·에너미·세계관의 GM 글)를 넣을까요?\n서고의 NPC·기보와 PC·방명록은 건드리지 않아요.")) return;
+          if (!confirm("GM 꾸러미(던전 속·에너미·세계관의 GM 글)를 넣을까요?\n" + (/"wipe":/.test(pk.map(function (d) { return d.data && d.data.t || ""; }).join("")) ? "이 꾸러미는 서고의 옛 NPC를 지우고 기보의 옛 사연을 비워요(원본은 gmbak에 보관). PC·방명록은 건드리지 않아요." : "서고의 NPC·기보와 PC·방명록은 건드리지 않아요."))) return;
           var fdb = firebase.firestore(), nm = lab.firstChild; nm.textContent = "넣는 중…";
           fdb.collection("gmpack").get().then(function (s0) { return Promise.all(s0.docs.map(function (x) { return x.ref.delete(); })); })
             .then(function () { return pk.reduce(function (p0, d) { return p0.then(function () { return fdb.doc(d.path).set(d.data); }); }, Promise.resolve()); })

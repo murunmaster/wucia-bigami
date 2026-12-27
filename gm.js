@@ -17,13 +17,31 @@
      Claude 사이트는 gmpack.js(window.WX_GM_PACK)에서 읽는다. */
   var packState = "";
   function applyPack(p) {
-    if (!p || packState === "ok") return; packState = "ok";
+    if (!p || packState === "ok") return;
+    if ((p.v || 1) < 2) { packState = "none"; if (onGm()) window.renderGM(); return; }   /* 옛 세계관이 든 꾸러미(12-28 이전)는 읽지 않는다 */
+    packState = "ok";
     if (p.lore && window.WX_LORE) { Object.keys(p.lore).forEach(function (k) { WX_LORE[k] = p.lore[k]; }); if (window.WX_LOREKIT && WX_LOREKIT.rerender) WX_LOREKIT.rerender(); }
     window.WX_DG_SEED = p.dg || {}; if (window.WX_DG && WX_DG.load) WX_DG.load(window.WX_DG_SEED);
     window.WX_EN_SEED = p.en || []; if (window.WX_ENEMY && WX_ENEMY.load) WX_ENEMY.load(window.WX_EN_SEED);
-    window.WX_NPC_ADD = p.npc; window.WX_GIBO_ADD = p.gibo; window.WX_GIBO_D = p.gibod; window.WX_GIBO_DV = p.gibodv;
-    if (DB) { if (GM.giboReady) { migrateGiboD(); addSeedGibo(); } if (GM.npcReady) addSeedNpcs(); if (window.WX_DG) WX_DG.sync(dgCtx()); }
+    window.WX_NPC_ADD = p.npc; window.WX_GIBO_ADD = p.gibo; window.WX_GIBO_D = p.gibod; window.WX_GIBO_DV = p.gibodv; WIPE = p.wipe || null;
+    if (DB) { if (GM.giboReady) { migrateGiboD(); addSeedGibo(); } if (GM.npcReady) addSeedNpcs(); if (window.WX_DG) WX_DG.sync(dgCtx()); runWipe(); }
     if (onGm()) window.renderGM();
+  }
+  /* 옛 세계관 비우기(12-28): 꾸러미에 wipe가 있으면 한 번만 돈다.
+     지울 NPC와 고칠 기보의 원본을 gmbak 저장소에 먼저 옮겨 적고, 그것이 끝난 뒤에만 지운다. id와 이름이 모두 같은 것만 건드린다. */
+  var WIPE = null, wiping = false;
+  function runWipe() {
+    if (!WIPE || wiping || !DB || !GM.giboReady || !GM.npcReady) return; wiping = true;
+    var W = WIPE, bak = DB.collection("gmbak"), mark = bak.doc("wipe-" + W.id);
+    mark.get().then(function (s) {
+      if (s.exists) return;
+      var ids = {}; W.npc.forEach(function (a) { ids[a[0]] = a[1]; });
+      var ns = GM.npc.filter(function (n) { return ids[n.id] === n.n; }), gs = GM.gibo.filter(function (g) { return W.gibo[g.id] && W.gibo[g.id].n === g.n; });
+      return Promise.all(ns.map(function (n) { return bak.doc("npc-" + n.id).set(n); }).concat(gs.map(function (g) { return bak.doc("gibo-" + g.id).set(g); })))
+        .then(function () { return Promise.all(ns.map(function (n) { return DB.collection(COL_N).doc(n.id).delete(); }).concat(gs.map(function (g) { return DB.collection(COL_G).doc(g.id).update(W.gibo[g.id].set); }))); })
+        .then(function () { return mark.set({ npc: ns.length, gibo: gs.length }); })
+        .then(function () { if (window.toast) toast("옛 세계관을 비웠어요: NPC " + ns.length + "명, 기보 사연 " + gs.length + "개 (원본은 gmbak에 보관)"); });
+    }).catch(function (x) { wiping = false; console.warn("wipe", x); if (window.toast) toast("서고를 비우지 못했어요. 새로고침하면 다시 시도해요."); });
   }
   function loadPack(db) {
     if (window.WX_GM_PACK) { applyPack(window.WX_GM_PACK); return; }
@@ -88,12 +106,12 @@
       GM.dg = all.filter(isDg);
       if (window.WX_DG) WX_DG.sync(dgCtx());
       GM.gibo = all.filter(function (d) { return !isDg(d); }).sort(function (a, b) { return (a.no || 0) - (b.no || 0); });
-      if (!s.metadata.fromCache) { GM.giboReady = true; clearTimeout(t); GM.err = ""; migrateGiboD(); addSeedGibo(); }
+      if (!s.metadata.fromCache) { GM.giboReady = true; clearTimeout(t); GM.err = ""; migrateGiboD(); addSeedGibo(); runWipe(); }
       redraw();
     }, function (err) { clearTimeout(t); GM.err = "기보 자료를 읽지 못했어요 (" + (err && err.code || "오류") + ")."; redraw(); });
     db.collection(COL_N).onSnapshot(function (s) {
       GM.npc = s.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (a, b) { return String(a.id).localeCompare(String(b.id)); });
-      if (!s.metadata.fromCache) { GM.npcReady = true; migrateNpcOg(); addSeedNpcs(); }
+      if (!s.metadata.fromCache) { GM.npcReady = true; migrateNpcOg(); addSeedNpcs(); runWipe(); }
       redraw();
     }, function () { GM.npcReady = true; redraw(); });
   }
@@ -406,7 +424,7 @@
       '<div class="field"><label for="ed-zone">구역</label><select id="ed-zone" data-ed="zone">' + zoneOpts(r.map, r.zone) + "</select></div>" +
       '<div class="field"><label for="ed-holder">소지 NPC</label><select id="ed-holder" data-ed="holder">' + npcOpts(r.holder) + "</select></div>" +
       '<div class="field"><label for="ed-pool">던전 묶음</label><input id="ed-pool" data-ed="pool" value="' + e(r.pool || "") + '" placeholder="예: 고분"></div>' +
-      (isPrize(r) ? '<div class="field"><label for="ed-story">이야기</label><input id="ed-story" data-ed="story" value="' + e(r.story || "") + '" placeholder="예: 원말 사극 — 창랑회"></div>' : "") +
+      (isPrize(r) ? '<div class="field"><label for="ed-story">이야기</label><input id="ed-story" data-ed="story" value="' + e(r.story || "") + '" placeholder="예: 이야기 이름"></div>' : "") +
       '<div class="field wide"><label for="ed-memo">메모</label><textarea id="ed-memo" data-ed="memo" rows="2" placeholder="단서, 지키는 자, 얻는 조건">' + e(r.memo || "") + "</textarea></div>" +
       "</div>" +
       '<div class="gm-actions"><button type="submit" class="btn small">저장</button>' + (m ? '<a class="btn small" href="' + mapHref(m) + '">강호도에서 보기</a>' : "") + '<span class="gm-saved" aria-live="polite">' + (GM.saved === r.id ? "저장했어요" : "") + '</span></div></form>';

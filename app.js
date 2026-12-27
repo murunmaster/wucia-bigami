@@ -153,7 +153,7 @@ function northHtml() {
         : '<circle class="nd-dead" cx="' + x + '" cy="' + y + '" r="3"/>') + "</g>";
   }).join("");
   return '<figure class="north" role="img" aria-label="북두칠성 — 일곱 별 가운데 ' + lit + '개가 남았다"><svg viewBox="0 0 60 176" aria-hidden="true"><path class="nd-line" d="' + path + '"/>' + stars +
-    '<g class="nd-mars"><title>마성(魔星)</title><circle class="nd-mglow" cx="52" cy="168" r="6"/><circle class="nd-mcore" cx="52" cy="168" r="2"/></g></svg>' +
+    '</svg>' +
     '<figcaption>北斗 ' + "一二三四五六七".charAt(lit - 1) + "</figcaption></figure>";
 }
 function sealHtml(cls) { return '<span class="seal ' + (cls || "") + '" aria-hidden="true"><span>' + esc(SITE.seal) + "</span></span>"; }
