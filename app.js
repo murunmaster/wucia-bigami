@@ -394,7 +394,11 @@ function sectProv(s) { if (s.prov) return s.prov; var p = s.place && mfind(MAPD.
 function renderMap(full) {
   if (!GEO || !MAPD) { view.innerHTML = '<div class="empty"><h2>지도를 불러오지 못했어요</h2><p>geo.js와 mapdata.js 파일이 함께 있어야 해요.</p></div>'; return; }
   var W = GEO.w, H = GEO.h;
-  var provs = GEO.provinces.map(function (p) { return '<path class="prov' + (p.outer ? " outer" : "") + '" data-prov="' + p.id + '" d="' + p.d + '"><title>' + esc(p.name) + "</title></path>"; }).join("");
+  var JY = window.WX_JIYUL || [];
+  var provs = GEO.provinces.map(function (p) {
+    var y = JY.filter(function (v) { return v.prov === p.id; });
+    return '<path class="prov' + (p.outer ? " outer" : "") + (y.length ? " tint" : "") + '"' + (y.length ? ' style="--jy:' + y[0].c + '"' : "") + ' data-prov="' + p.id + '" d="' + p.d + '"><title>' + esc(p.name + (y.length ? " — " + y.map(function (v) { return v.n; }).join(" · ") : "")) + "</title></path>";
+  }).join("");
   var LABEL_AT = { cheonsan: [85.0, 39.3], tagam: [96.5, 35.3], hase: [100.6, 39.5] };
   var plabels = GEO.provinces.map(function (p) {
     var at = LABEL_AT[p.id] ? mproj(LABEL_AT[p.id]) : [p.lx, p.ly];
@@ -429,7 +433,7 @@ function renderMap(full) {
     '<div class="gmap-ctl"><button type="button" class="btn small" id="mz-in" aria-label="확대">＋</button><button type="button" class="btn small" id="mz-out" aria-label="축소">－</button><button type="button" class="btn small" id="mz-home">전도</button></div>' +
     '<div class="gmap-crumb" id="mcrumb"></div></div>' +
     '<aside class="atlas-panel" id="mpanel" aria-live="polite"></aside>' +
-    '<section class="zone-host" id="mzone" aria-live="polite" hidden></section></div>' +
+    '<section class="zone-host" id="mzone" aria-live="polite" hidden></section>' + yulIndexHtml() + "</div>" +
     '<section class="dynbar" aria-label="왕조 연표"><div class="lbl">제왕연표 帝王年表 — 누르면 도읍이 지도에 표시됩니다</div><div class="dynrow" id="dynrow">' + dyn + "</div></section>";
 
   var svg = $("#gmap");
@@ -562,7 +566,7 @@ function zonePick(g) {
 /* 선택: #map, #map-p-성, #map-x-장소, #map-s-문파, #map-t-테마, #map-d-왕조 */
 function mapSelect(full, first) {
   var st = MAPST; if (!st) return;
-  var m = /^map(?:-([pxstd])-(.+))?$/.exec(full) || [];
+  var m = /^map(?:-([pxstdy])-(.+))?$/.exec(full) || [];
   var kind = m[1] || "", id = m[2] || "";
   var panel = $("#mpanel"), crumb = $("#mcrumb");
   st.theme = kind === "t" ? id : null; st.dyn = kind === "d" ? id : null;
@@ -582,6 +586,8 @@ function mapSelect(full, first) {
       html = '<div class="lbl">' + (P.outer ? "세외 塞外" : "성 省") + '</div><h2>' + esc(P.name) + '<span class="han">' + esc(P.han) + "</span></h2>" +
         (P.cap ? '<p class="meta"><span>성도 <b>' + esc(P.cap) + '</b> <span class="han" style="margin:0">' + esc(P.capHan) + "</span></span></p>" : '<p class="meta"><span>명나라 바깥 땅</span></p>') +
         (P.modern ? '<p class="hint">지금의 ' + esc(P.modern) + "</p>" : "") +
+        (window.WXZ && WXZ.moodOf(P.id) ? '<p class="zmood">' + esc(WXZ.moodOf(P.id)) + "</p>" : "") +
+        yulListHtml(window.WXZ ? WXZ.yulsOfProv(P.id) : []) +
         listBlock("문파", ss.map(sectLink)) + listBlock("명산·명승", ps.map(placeLink)) +
         (!ss.length && !ps.length ? '<p class="hint">아직 이 성에 적어 둔 장소가 없어요. mapdata.js에 추가하면 여기 나타나요.</p>' : "");
     }
@@ -615,6 +621,22 @@ function mapSelect(full, first) {
         (mgCount ? '<button type="button" class="btn small" id="m-mg" data-g="' + esc(S.group) + '" data-s="' + esc(S.name) + '">무공록에서 무공 ' + mgCount + "개 보기</button>" : "") +
         (rulesHref(S.group) ? '<a class="btn small" href="' + rulesHref(S.group) + '">율령에서 문파 정보</a>' : "") +
         (PL ? '<a class="btn small" href="#map-x-' + PL.id + '">' + esc(PL.name) + "</a>" : "") + "</div>";
+    }
+  } else if (kind === "y") {
+    var YL = window.WXZ && WXZ.yul(id);
+    if (YL) {
+      var yP = provOf(YL.prov), yG = window.ZONE_GEO, yPts = [], ySeen = {};
+      focusProv = yP ? yP.id : "";
+      if (yP) { var yb = yP.bbox; target = padBox({ x: yb[0], y: yb[1], w: yb[2] - yb[0], h: yb[3] - yb[1] }, 0.18); }
+      var yMaps = WXZ.yulMaps(YL.id);
+      hiPlaces = MAPD.places.filter(function (q) { return yMaps.some(function (m) { return (m.places || []).indexOf(q.id) >= 0; }); }).map(function (q) { return q.id; });
+      html = '<div class="lbl">지율 地律</div><h2>' + esc(YL.n) + '<span class="han">' + esc(YL.h) + '</span></h2><p class="meta">' + (yP ? '<a href="#map-p-' + yP.id + '">' + esc(yP.name) + "</a>" : "") + "</p>" +
+        '<div class="ybox" style="--jy:' + YL.c + '"><p class="ys">' + esc(YL.s) + '</p><p class="prose-s">' + esc(YL.b) + '</p><p class="yr"><b>율</b> ' + esc(YL.r) + "</p></div>" +
+        listBlock("이 율이 도는 곳", yMaps.map(function (m) {
+          var href = m.region ? "#map-p-" + m.prov : (m.sects || []).length ? "#map-s-" + m.sects[0] : (m.places || []).length ? "#map-x-" + m.places[0] : "";
+          var zs = m.zones.filter(function (z) { return (z.jy || []).indexOf(YL.id) >= 0; }), all = zs.length === m.zones.filter(function (z) { return !z.out; }).length;
+          return (href ? '<a href="' + href + '">' + esc(m.name) + "</a>" : esc(m.name)) + ' <span class="hint">' + (all ? "모든 구역" : esc(zs.map(function (z) { return z.n; }).join(", "))) + "</span>";
+        })) + '<div class="mlinks"><a class="btn small" href="#map" id="m-yall">지율 모두 보기</a></div>';
     }
   } else if (kind === "t") {
     var T = mfind(MAPD.themes, id);
@@ -651,6 +673,7 @@ function mapSelect(full, first) {
   var mg = $("#m-mg");
   if (mg) mg.onclick = function () { store("wx-f-muk", { g: mg.dataset.g, s: mg.dataset.s }); location.hash = "mugong"; };
   bindMapSearch();
+  var yall = $("#m-yall"); if (yall) yall.onclick = function (e) { e.preventDefault(); $("#yulbar").scrollIntoView({ behavior: REDUCE ? "auto" : "smooth", block: "start" }); };
 
   /* 강조 */
   st.svg.classList.toggle("focus", !!(focusProv || hiPlaces.length || hiSects.length || caps.length));
@@ -688,10 +711,26 @@ function rulesHref(group) {
   }
   return "";
 }
+/* 지율(地律) — 땅마다 다른 이치 */
+function yulListHtml(l) {
+  if (!l.length) return "";
+  return '<div class="mlist ylist"><h3>지율 地律</h3><ul>' + l.map(function (y) { return '<li style="--jy:' + y.c + '"><a href="#map-y-' + y.id + '"><b>' + esc(y.n) + '</b></a> <span class="hint">' + esc(y.s) + '</span><p>' + esc(y.r) + "</p></li>"; }).join("") + "</ul></div>";
+}
+function yulIndexHtml() {
+  var L = window.WX_JIYUL || []; if (!L.length) return "";
+  var names = { dongyeong: "동영", seoyeok: "서역", cheonchuk: "천축", haedong: "해동", bukhae: "북해" }, order = [], by = {};
+  L.forEach(function (y) { if (!by[y.prov]) { by[y.prov] = []; order.push(y.prov); } by[y.prov].push(y); });
+  return '<section class="yulbar" id="yulbar" aria-label="지율"><div class="lbl">지율 地律 — 땅마다 다른 이치</div>' +
+    '<p class="hint">하늘이 덮인 뒤로 땅마다 제 율이 섰다. 그 땅에 있는 동안은 그 율이 이치다. 성마다 서로 다르고, 한 성에도 여럿이 있다.</p><div class="yidx">' +
+    order.map(function (p) {
+      var P = provOf(p), nm = P ? P.name : names[p] || p, href = P ? "#map-p-" + p : "#map-s-" + p;
+      return '<div class="ypr"><h3><a href="' + href + '">' + esc(nm) + "</a></h3><ul>" + by[p].map(function (y) { return '<li style="--jy:' + y.c + '"><a href="#map-y-' + y.id + '">' + esc(y.n) + '</a> <span class="hint">' + esc(y.s) + "</span></li>"; }).join("") + "</ul></div>";
+    }).join("") + "</div></section>";
+}
 function mapOverview() {
   var groups = Object.keys(GROUP_TONE).map(function (g) { return '<li><span class="seal-dot tone-' + GROUP_TONE[g] + '"></span>' + esc(g) + "</li>"; }).join("");
   return '<div class="lbl">전도 全圖</div><h2>중원과 세외</h2>' +
-    '<div class="field"><label for="m-q">찾기</label><input id="m-q" type="search" placeholder="성·산·도시·문파 이름" autocomplete="off"></div><div id="m-res"></div>' +
+    '<div class="field"><label for="m-q">찾기</label><input id="m-q" type="search" placeholder="성·산·도시·문파·지율 이름" autocomplete="off"></div><div id="m-res"></div>' +
     '<div class="mlist"><h3>묶음</h3><div class="chips">' + MAPD.themes.map(function (t) { return '<a class="chip" href="#map-t-' + t.id + '">' + esc(t.name) + "</a>"; }).join("") + "</div></div>" +
     (window.WX_FIELD ? '<div class="mlinks"><a class="btn small" href="#map-f">전장도(戰場圖) — 전투 격자맵</a>' + (window.WX_BOARD ? '<a class="btn small" href="#map-b">전투판(戰鬪板) — 함께 하는 전투</a>' : "") + "</div>" : "") +
     '<div class="mlist"><h3>문파 표식</h3><ul class="legend">' + groups + '<li><span class="seal-dot approx"></span>점선: 위치 미정</li><li><span class="zring-dot"></span>고리: 구역도가 있는 곳</li></ul></div>' +
@@ -707,6 +746,7 @@ function bindMapSearch() {
     GEO.provinces.forEach(function (p) { if ((p.name + p.han + p.cap + (p.modern || "")).indexOf(t) >= 0) hit.push('<a href="#map-p-' + p.id + '">' + esc(p.name) + '</a> <span class="hint">' + (p.outer ? "세외" : "성") + '</span>'); });
     MAPD.sects.forEach(function (s) { if ((s.name + s.where).indexOf(t) >= 0) hit.push(sectLink(s)); });
     MAPD.places.forEach(function (p) { if ((p.name + p.han + p.desc).indexOf(t) >= 0) hit.push(placeLink(p)); });
+    (window.WX_JIYUL || []).forEach(function (y) { if ((y.n + y.h + y.s + y.b).indexOf(t) >= 0) hit.push('<a href="#map-y-' + y.id + '">' + esc(y.n) + '</a> <span class="hint">지율</span>'); });
     res.innerHTML = hit.length ? listBlock("", hit.slice(0, 12)) : '<p class="hint">찾는 이름이 지도에 없어요.</p>';
   };
 }
@@ -960,7 +1000,8 @@ function moveRulesHtml() {
     ["같은 구역", "같은 구역에 있는 캐릭터끼리만 한 자리에 모이고 전투할 수 있다. 전투는 전투 규칙(6×6 그리드)을 따른다."],
     ["지역 사이", "객잔과 객잔은 대로, 나루와 나루는 수로(물길이 지나는 지역끼리), 산야와 산야는 험로로 이어진다. 관문이나 바닷길처럼 지역마다 따로 이웃 지역과 이어진 구역도 있다."],
     ["특별 지역", "문파 본산, 명승, 세외는 지역 지도의 입구 구역에서 들어간다. 순천부·남경·개봉부·서안부·성도부·항주는 성도 구역 자체가 입구다."],
-    ["구역 효과", "판정 수정, 은신 보정, 야영 제한만 준다. 들어가는 것만으로 생명력이 깎이는 구역은 없다. 본거지 구역에서는 그 문파 소속만 야영할 수 있다."],
+    ["구역 효과", "구역마다 판정 수정, 은신 보정, 야영 제한 같은 효과가 있다. 들어가는 것만으로 생명력이 깎이는 구역은 없다. 본거지 구역에서는 그 문파 소속만 야영할 수 있다."],
+    ["지율(地律)", "땅마다 선 율이다. 지율이 있는 구역에 있는 동안 PC에게도 NPC에게도 똑같이 통하고, 그 구역을 벗어나면 풀린다. 이동과 길의 규칙은 지율로도 바뀌지 않는다. 구역 효과와 지율이 부딪치면 지율을 따른다. 한 구역에 지율이 둘이면 둘 다 통한다. PC들이 까닭을 찾아 풀면 그 땅의 율이 없어지거나 바뀐다."],
     ["떠도는 세력", "본거지가 없는 세력은 구역 종류로 만난다. 녹림은 산야, 장강수로채는 장강 지역의 나루, 흑상 정기시는 성도, 상회와 표국은 객잔."]
   ].map(function (r) { return '<li class="l1"><b class="term">' + esc(r[0]) + "</b>" + esc(r[1]) + "</li>"; }).join("");
   return '<aside class="rule-box" id="move-rules"><div class="rbx-head"><span class="lbl">강호도 이동 규칙</span><a class="btn small" href="#map">강호도 열기</a></div>' +

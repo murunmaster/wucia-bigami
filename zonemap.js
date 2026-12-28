@@ -40,6 +40,30 @@
     return tpl;
   }
 
+  /* ── 지율(地律): 땅마다 다른 이치. 자료는 zones5.js의 WX_JIYUL ── */
+  function yulOf(id) { return byId(window.WX_JIYUL || [], id); }
+  function yulsOfMap(m) {
+    var seen = {}, out = [];
+    m.zones.forEach(function (z) { (z.jy || []).forEach(function (q) { if (!seen[q]) { seen[q] = 1; var y = yulOf(q); if (y) out.push(y); } }); });
+    return out;
+  }
+  function provMap(id) { return byId(ZD.maps, "r-" + id) || ZD.maps.filter(function (x) { return x.prov === id && x.slot === "outer"; })[0] || null; }
+  function yulLine(id) {
+    var y = yulOf(id); if (!y) return "";
+    return '<p class="zyul" style="--jy:' + y.c + '"><b><a href="#map-y-' + y.id + '">지율 · ' + esc(y.n) + "</a></b> " + esc(y.r) + "</p>";
+  }
+  function yulCard(y) {
+    return '<article class="ycard" style="--jy:' + y.c + '"><h4><a href="#map-y-' + y.id + '">' + esc(y.n) + '</a><span class="han">' + esc(y.h) + '</span></h4><p class="ys">' + esc(y.s) + '</p><p class="yb">' + esc(y.b) + '</p><p class="yr"><b>율</b> ' + esc(y.r) + "</p></article>";
+  }
+  function yulCards(m) {
+    var l = yulsOfMap(m); if (!l.length) return "";
+    return '<div class="yset"><div class="lbl">이 땅의 지율 地律</div><div class="ygrid">' + l.map(yulCard).join("") + "</div></div>";
+  }
+  function bars(ids, x, y, w, h) {
+    var l = (ids || []).map(yulOf).filter(Boolean), n = l.length; if (!n) return "";
+    return l.map(function (v, i) { return '<rect class="jyb" x="' + (x + w * i / n).toFixed(1) + '" y="' + y + '" width="' + (w / n).toFixed(1) + '" height="' + h + '" rx="1" style="--jy:' + v.c + '"/>'; }).join("");
+  }
+
   function cen(z) { return [PAD + z.at[0] * PX + BW / 2, PAD + z.at[1] * PY + BH / 2]; }
   function edge(c, d, gap) {
     var dx = d[0] - c[0], dy = d[1] - c[1];
@@ -66,7 +90,7 @@
         ? '<text class="n" x="' + cx + '" y="' + (y + BH / 2) + '">' + esc(z.n) + "</text>"
         : '<text class="n" x="' + cx + '" y="' + (y + 19) + '">' + esc(z.n) + '</text><text class="t" x="' + cx + '" y="' + (y + 37) + '">' + esc(z.dg ? "던전 · " + z.dg : z.t) + "</text>";
       var attrs = z.out ? (go ? ' data-go="' + go + '" tabindex="0" role="link"' : "") : ' data-zm="' + esc(m.id) + '" data-zid="' + z.id + '" tabindex="0" role="button"';
-      return '<g class="' + cls + (z.out ? "" : " pick") + '"' + attrs + '><title>' + esc(z.n + (z.e ? " — " + z.e : "")) + '</title><rect x="' + x + '" y="' + y + '" width="' + BW + '" height="' + BH + '" rx="5"/>' + inner + "</g>";
+      return '<g class="' + cls + (z.out ? "" : " pick") + '"' + attrs + '><title>' + esc(z.n + (z.e ? " — " + z.e : "")) + '</title><rect x="' + x + '" y="' + y + '" width="' + BW + '" height="' + BH + '" rx="5"/>' + bars(z.jy, x + 8, y + BH - 4.5, BW - 16, 3) + inner + "</g>";
     }).join("");
     return '<svg class="zmap" viewBox="0 0 ' + W + " " + H + '" style="max-width:' + W + 'px" role="img" aria-label="' + esc(m.name + " 구역도") + '"><defs><marker id="' + mk + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="zah" d="M0 0L10 5L0 10z"/></marker></defs>' + lines + boxes + "</svg>";
   }
@@ -85,7 +109,7 @@
   function legend() {
     return '<ul class="zlegend">' + Object.keys(ZD.links).map(function (k) {
       return '<li title="' + esc(ZD.links[k][1]) + '"><svg width="30" height="10" viewBox="0 0 30 10" aria-hidden="true"><line class="zl ' + k + '" x1="1" y1="5" x2="29" y2="5"/></svg>' + ZD.links[k][0] + "</li>";
-    }).join("") + '<li><span class="zsw home"></span>본거지·입구</li><li><span class="zsw out"></span>다른 지도</li></ul>';
+    }).join("") + '<li><span class="zsw home"></span>본거지·입구</li><li><span class="zsw out"></span>다른 지도</li><li><span class="zsw jy"></span>지율이 있는 곳</li></ul>';
   }
 
   function infoBlock(I) {
@@ -117,7 +141,7 @@
       '<p class="zmeta">' + (names ? "<span>문파 <b>" + esc(names) + "</b></span>" : "") +
       (m.attach && m.attach !== "—" ? "<span>입구 <b>" + esc(m.attach) + "</b></span>" : "") +
       (m.shape && m.shape !== "공통" ? "<span>모양 <b>" + esc(m.shape) + "</b></span>" : "") + "</p>" +
-      (m.note ? '<p class="hint">' + esc(m.note) + "</p>" : "") + infoBlock(m.info) + "</div>" +
+      (m.mood ? '<p class="zmood">' + esc(m.mood) + "</p>" : "") + (m.note ? '<p class="hint">' + esc(m.note) + "</p>" : "") + infoBlock(m.info) + "</div>" + yulCards(m) +
       '<div class="zscroll">' + svgFor(m) + "</div>" + legend() +
       '<div class="zsel" aria-live="polite"><p class="hint">구역을 누르면 여기에 설명이 열립니다.</p></div>' +
       '<details class="zdetail"><summary>구역 효과와 연결 보기</summary><div class="zscroll">' + tableFor(m) + "</div></details>";
@@ -182,7 +206,7 @@
     if (fs) btn = '<a class="btn small" href="#map-f-' + fs + '">전장도 · ' + esc(WX_FIELD.setOf(fs).n) + "</a>";
     if (z.go) { var v = z.go.split(":"); btn += '<a class="btn small" href="#map-' + v[0] + "-" + v[1] + '">' + (v[0] === "p" ? "그 지역으로" : "구역도 들어가기") + "</a>"; }
     return '<div class="zcard-in"><div class="lbl">구역 · ' + esc(m.name) + '</div><h4>' + esc(z.n) + (z.t ? ' <span class="zchip' + (z.home ? " home" : "") + '">' + esc(z.t) + "</span>" : "") + (z.dg ? ' <span class="zchip dg">던전 · ' + esc(z.dg) + "</span>" : "") + "</h4>" +
-      (ds ? '<p class="zds">' + esc(ds) + "</p>" : "") + (z.e ? '<p class="zef"><b>효과</b> ' + esc(z.e) + "</p>" : "") +
+      (ds ? '<p class="zds">' + esc(ds) + "</p>" : "") + (z.e ? '<p class="zef"><b>효과</b> ' + esc(z.e) + "</p>" : "") + (z.jy || []).map(yulLine).join("") +
       (con.length ? '<p class="zcn"><b>이어진 곳</b> ' + con.join(" · ") + "</p>" : "") + gmNote(mapId, zid) + (btn ? '<div class="mlinks">' + btn + "</div>" : "") + "</div>";
   }
   /* ── 전도 위에 얹는 지역 구역도 ── */
@@ -204,7 +228,7 @@
     function node(at, z, cls) {
       var p = proj(at), w = Math.round(String(z.n).length * 11.6 + 14), go = z.go || "";
       var attrs = z.out || !z.id ? (go ? ' data-go="' + go + '" tabindex="0" role="link"' : "") : ' data-zm="' + esc(m.id) + '" data-zid="' + z.id + '" tabindex="0" role="button"';
-      nodes.push('<g class="mk zn' + cls + '" data-x="' + p[0].toFixed(1) + '" data-y="' + p[1].toFixed(1) + '"' + attrs + '><title>' + esc(z.n + (z.t ? " · " + z.t : "") + (z.e ? " — " + z.e : "")) + '</title><rect x="' + (-w / 2) + '" y="-10" width="' + w + '" height="20" rx="4"/><text y="4" text-anchor="middle">' + esc(z.n) + "</text></g>");
+      nodes.push('<g class="mk zn' + cls + '" data-x="' + p[0].toFixed(1) + '" data-y="' + p[1].toFixed(1) + '"' + attrs + '><title>' + esc(z.n + (z.t ? " · " + z.t : "") + (z.e ? " — " + z.e : "")) + '</title><rect x="' + (-w / 2) + '" y="-10" width="' + w + '" height="20" rx="4"/>' + bars(z.jy, -w / 2 + 3, 6.5, w - 6, 2.5) + '<text y="' + (z.jy && z.jy.length ? 3 : 4) + '" text-anchor="middle">' + esc(z.n) + "</text></g>");
     }
     m.links.forEach(function (l) { if (has[l[0]] && has[l[1]]) line(G[l[0]], G[l[1]], l[2] === "one" ? "road" : l[2]); });
     var explicit = {};
@@ -257,6 +281,12 @@
     hasSect: function (id) { return !!mapForSect(id); },
     hasPlace: function (id) { return !!mapForPlace(id); },
     layer: layer,
+    yul: yulOf,
+    provMap: provMap,
+    yulsOfProv: function (id) { var m = provMap(id); return m ? yulsOfMap(m) : []; },
+    yulMaps: function (id) { return ZD.maps.filter(function (m) { return m.zones.some(function (z) { return (z.jy || []).indexOf(id) >= 0; }); }); },
+    moodOf: function (id) { var m = provMap(id); return m && m.mood || ""; },
+    yulCard: yulCard,
     layerFor: layerFor,
     card: card,
     show: function (host, kind, id) { bind(host); show(host, kind, id); }
