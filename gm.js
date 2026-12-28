@@ -36,15 +36,16 @@
       .catch(function (x) { wiping = false; console.warn("wipe", x); if (window.toast) toast("서고를 비우지 못했어요. 새로고침하면 다시 시도해요."); });
   }
   function wipeOne(W) {
-    var bak = DB.collection("gmbak"), mark = bak.doc("wipe-" + W.id), G = W.gibo || {};
+    var ids = {}, G = W.gibo || {}; (W.npc || []).forEach(function (a) { ids[a[0]] = a[1]; });
+    var ns = GM.npc.filter(function (n) { return ids[n.id] === n.n; }), gs = GM.gibo.filter(function (g) { return G[g.id] && G[g.id].n === g.n; });
+    if (!ns.length && !gs.length) return Promise.resolve();   /* 치울 것이 없으면 저장소를 건드리지 않는다 */
+    var bak = DB.collection("gmbak"), mark = bak.doc("wipe-" + W.id);
     return mark.get().then(function (s) {
       if (s.exists) return;
-      var ids = {}; (W.npc || []).forEach(function (a) { ids[a[0]] = a[1]; });
-      var ns = GM.npc.filter(function (n) { return ids[n.id] === n.n; }), gs = GM.gibo.filter(function (g) { return G[g.id] && G[g.id].n === g.n; });
       return Promise.all(ns.map(function (n) { return bak.doc("npc-" + n.id).set(n); }).concat(gs.map(function (g) { return bak.doc("gibo-" + g.id).set(g); })))
         .then(function () { return Promise.all(ns.map(function (n) { return DB.collection(COL_N).doc(n.id).delete(); }).concat(gs.map(function (g) { return DB.collection(COL_G).doc(g.id).update(G[g.id].set); }))); })
         .then(function () { return mark.set({ npc: ns.length, gibo: gs.length }); })
-        .then(function () { if ((ns.length || gs.length) && window.toast) toast("옛 자료를 비웠어요: NPC " + ns.length + "명" + (gs.length ? ", 기보 사연 " + gs.length + "개" : "") + " (원본은 gmbak에 보관)"); });
+        .then(function () { if (window.toast) toast("옛 자료를 비웠어요: NPC " + ns.length + "명" + (gs.length ? ", 기보 사연 " + gs.length + "개" : "") + " (원본은 gmbak에 보관)"); });
     });
   }
   function loadPack(db) {
