@@ -1042,3 +1042,5 @@ mark.lore-gm{background:rgba(180,40,40,.13);color:inherit;border-radius:3px;padd
   .lb-hero { padding-top: 7.2rem; }
   .lb-faces > div { grid-template-columns: 1fr; }
 }
+/* 긴 메모는 글 길이만큼 늘어난다 */
+textarea.grow { field-sizing: content; min-height: 4.5em; max-height: 75vh; }

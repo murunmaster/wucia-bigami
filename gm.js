@@ -23,25 +23,29 @@
     if (p.lore && window.WX_LORE) { Object.keys(p.lore).forEach(function (k) { WX_LORE[k] = p.lore[k]; }); if (window.WX_LOREKIT && WX_LOREKIT.rerender) WX_LOREKIT.rerender(); }
     window.WX_DG_SEED = p.dg || {}; if (window.WX_DG && WX_DG.load) WX_DG.load(window.WX_DG_SEED);
     window.WX_EN_SEED = p.en || []; if (window.WX_ENEMY && WX_ENEMY.load) WX_ENEMY.load(window.WX_EN_SEED);
-    window.WX_NPC_ADD = p.npc; window.WX_GIBO_ADD = p.gibo; window.WX_GIBO_D = p.gibod; window.WX_GIBO_DV = p.gibodv; WIPE = p.wipe || null; window.WX_GM_WORLD = p.world || [];
+    window.WX_NPC_ADD = p.npc; window.WX_GIBO_ADD = p.gibo; window.WX_GIBO_D = p.gibod; window.WX_GIBO_DV = p.gibodv; WIPE = [].concat(p.wipe || [], p.wipes || []); window.WX_GM_WORLD = p.world || [];
     if (DB) { if (GM.giboReady) { migrateGiboD(); addSeedGibo(); } if (GM.npcReady) addSeedNpcs(); if (window.WX_DG) WX_DG.sync(dgCtx()); runWipe(); }
     if (onGm()) window.renderGM();
   }
-  /* 옛 세계관 비우기(12-28): 꾸러미에 wipe가 있으면 한 번만 돈다.
+  /* 옛 세계관 비우기: 꾸러미의 wipe와 wipes를 하나씩, id마다 한 번만 돈다.
      지울 NPC와 고칠 기보의 원본을 gmbak 저장소에 먼저 옮겨 적고, 그것이 끝난 뒤에만 지운다. id와 이름이 모두 같은 것만 건드린다. */
-  var WIPE = null, wiping = false;
+  var WIPE = [], wiping = false;
   function runWipe() {
-    if (!WIPE || wiping || !DB || !GM.giboReady || !GM.npcReady) return; wiping = true;
-    var W = WIPE, bak = DB.collection("gmbak"), mark = bak.doc("wipe-" + W.id);
-    mark.get().then(function (s) {
+    if (!WIPE.length || wiping || !DB || !GM.giboReady || !GM.npcReady) return; wiping = true;
+    WIPE.reduce(function (p, W) { return p.then(function () { return wipeOne(W); }); }, Promise.resolve())
+      .catch(function (x) { wiping = false; console.warn("wipe", x); if (window.toast) toast("서고를 비우지 못했어요. 새로고침하면 다시 시도해요."); });
+  }
+  function wipeOne(W) {
+    var bak = DB.collection("gmbak"), mark = bak.doc("wipe-" + W.id), G = W.gibo || {};
+    return mark.get().then(function (s) {
       if (s.exists) return;
-      var ids = {}; W.npc.forEach(function (a) { ids[a[0]] = a[1]; });
-      var ns = GM.npc.filter(function (n) { return ids[n.id] === n.n; }), gs = GM.gibo.filter(function (g) { return W.gibo[g.id] && W.gibo[g.id].n === g.n; });
+      var ids = {}; (W.npc || []).forEach(function (a) { ids[a[0]] = a[1]; });
+      var ns = GM.npc.filter(function (n) { return ids[n.id] === n.n; }), gs = GM.gibo.filter(function (g) { return G[g.id] && G[g.id].n === g.n; });
       return Promise.all(ns.map(function (n) { return bak.doc("npc-" + n.id).set(n); }).concat(gs.map(function (g) { return bak.doc("gibo-" + g.id).set(g); })))
-        .then(function () { return Promise.all(ns.map(function (n) { return DB.collection(COL_N).doc(n.id).delete(); }).concat(gs.map(function (g) { return DB.collection(COL_G).doc(g.id).update(W.gibo[g.id].set); }))); })
+        .then(function () { return Promise.all(ns.map(function (n) { return DB.collection(COL_N).doc(n.id).delete(); }).concat(gs.map(function (g) { return DB.collection(COL_G).doc(g.id).update(G[g.id].set); }))); })
         .then(function () { return mark.set({ npc: ns.length, gibo: gs.length }); })
-        .then(function () { if (window.toast) toast("옛 세계관을 비웠어요: NPC " + ns.length + "명, 기보 사연 " + gs.length + "개 (원본은 gmbak에 보관)"); });
-    }).catch(function (x) { wiping = false; console.warn("wipe", x); if (window.toast) toast("서고를 비우지 못했어요. 새로고침하면 다시 시도해요."); });
+        .then(function () { if ((ns.length || gs.length) && window.toast) toast("옛 자료를 비웠어요: NPC " + ns.length + "명" + (gs.length ? ", 기보 사연 " + gs.length + "개" : "") + " (원본은 gmbak에 보관)"); });
+    });
   }
   function loadPack(db) {
     if (window.WX_GM_PACK) { applyPack(window.WX_GM_PACK); return; }
@@ -152,14 +156,15 @@
     var A = window.WX_NPC_ADD; if (seedDone || !A || !DB) return; seedDone = true;
     var mk = "wx-npc-add-" + (A.ver || 1) + "-" + KEY, done = {};
     try { done = JSON.parse(localStorage.getItem(mk) || "{}"); } catch (x) { }
-    var col = DB.collection(COL_N), n0 = 0;
+    var col = DB.collection(COL_N), n0 = 0, gone = {};
+    WIPE.forEach(function (W) { (W.npc || []).forEach(function (a) { gone[a[0]] = 1; }); });
     (A.rename || []).forEach(function (r) {
       GM.npc.forEach(function (n) { if (n.n === r.from) { col.doc(n.id).update(r.to).catch(function () { }); n0++; } });
     });
     (A.add || []).forEach(function (a) {
       if (done[a.id]) return;
       done[a.id] = 1;
-      if (GM.npc.some(function (n) { return n.id === a.id || n.n === a.n; })) return;
+      if (GM.npc.some(function (n) { return n.id === a.id || (n.n === a.n && !gone[n.id]); })) return;   /* 곧 지울 옛 사람과 이름이 같은 것은 넣는다 */
       var d = JSON.parse(JSON.stringify(a)); delete d.id;
       col.doc(a.id).set(d).catch(function () { }); n0++;
     });
@@ -498,9 +503,9 @@
       '<div class="field"><label for="ed-hp">추가 생명력 / 이물 생명력</label><input id="ed-hp" data-ed="hp" inputmode="numeric" value="' + e(n.hp || "") + '" placeholder="두목은 PC 수"></div>' +
       '<div class="field"><label for="ed-tn">고정 목표치 (졸개·이물)</label><input id="ed-tn" data-ed="tn" inputmode="numeric" value="' + e(n.tn || "") + '" placeholder="졸개 8·7·6 / 이물 6"></div>' +
       '<div class="field wide"><label for="ed-home">거처</label><input id="ed-home" data-ed="home" value="' + e(n.home || "") + '" placeholder="PC가 거처를 알아내면 공개할 내용"></div>' +
-      '<div class="field wide"><label for="ed-secret">비밀</label><textarea id="ed-secret" data-ed="secret" rows="2" placeholder="PC가 비밀을 알아내면 공개할 내용">' + e(n.secret || "") + "</textarea></div>" +
+      '<div class="field wide"><label for="ed-secret">비밀</label><textarea id="ed-secret" class="grow" data-ed="secret" rows="2" placeholder="PC가 비밀을 알아내면 공개할 내용">' + e(n.secret || "") + "</textarea></div>" +
       '<div class="field wide"><label for="ed-loot">전과</label><input id="ed-loot" data-ed="loot" value="' + e(n.loot || "") + '" placeholder="쓰러뜨리면 얻는 것: 보급품·엽전·기보·경험치"></div>' +
-      '<div class="field wide"><label for="ed-memo">메모</label><textarea id="ed-memo" data-ed="memo" rows="3" placeholder="성격, 목적, 관계, 진상">' + e(n.memo || "") + "</textarea></div>" +
+      '<div class="field wide"><label for="ed-memo">메모</label><textarea id="ed-memo" class="grow" data-ed="memo" rows="' + Math.min(22, Math.max(3, Math.ceil(String(n.memo || "").length / 60))) + '" placeholder="성격, 목적, 관계, 진상">' + e(n.memo || "") + "</textarea></div>" +
       '<input type="hidden" data-ed="sheet" value="' + e(sheetStr(n)) + '">' +
       '</div><p class="hint">위협도 ' + (t ? "<b>" + t + "</b>" : "—") + " · 소지 기보는 기보 탭에서 \"소지 NPC\"로 정해요.</p>" +
       '<div class="gm-sheet"><div class="gm-sheet-h"><span class="lbl">무공 시트 (무인·두목)</span>' +
