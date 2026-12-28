@@ -23,7 +23,7 @@
     if (p.lore && window.WX_LORE) { Object.keys(p.lore).forEach(function (k) { WX_LORE[k] = p.lore[k]; }); if (window.WX_LOREKIT && WX_LOREKIT.rerender) WX_LOREKIT.rerender(); }
     window.WX_DG_SEED = p.dg || {}; if (window.WX_DG && WX_DG.load) WX_DG.load(window.WX_DG_SEED);
     window.WX_EN_SEED = p.en || []; if (window.WX_ENEMY && WX_ENEMY.load) WX_ENEMY.load(window.WX_EN_SEED);
-    window.WX_NPC_ADD = p.npc; window.WX_GIBO_ADD = p.gibo; window.WX_GIBO_D = p.gibod; window.WX_GIBO_DV = p.gibodv; WIPE = p.wipe || null;
+    window.WX_NPC_ADD = p.npc; window.WX_GIBO_ADD = p.gibo; window.WX_GIBO_D = p.gibod; window.WX_GIBO_DV = p.gibodv; WIPE = p.wipe || null; window.WX_GM_WORLD = p.world || [];
     if (DB) { if (GM.giboReady) { migrateGiboD(); addSeedGibo(); } if (GM.npcReady) addSeedNpcs(); if (window.WX_DG) WX_DG.sync(dgCtx()); runWipe(); }
     if (onGm()) window.renderGM();
   }
@@ -257,6 +257,7 @@
     body.addEventListener("input", function (ev) { var f = ev.target.closest("[data-gf]"); if (f) { GM.f[f.dataset.gf] = f.value; if (f.dataset.gf === "nbig") { GM.f.nsub = ""; drawBody(); return; } drawList(); } });
     body.addEventListener("change", function (ev) {
       var t = ev.target;
+      if (t.id === "gm-world") { GM.world = t.value; drawBody(); return; }
       if (GM.tab === "dungeon" && window.WX_DG && WX_DG.onChange(ev)) return;
       if (t.matches("[data-gf]")) { GM.f[t.dataset.gf] = t.value; drawList(); }
       if (t.matches("select[data-ed='map']")) { var form = t.closest("form"); var zs = q("select[data-ed='zone']", form); zs.innerHTML = zoneOpts(t.value, ""); }
@@ -269,9 +270,17 @@
   function drawTabs() {
     var tabs = q("#gm-tabs"); if (!tabs) return;
     var dgCount = maps().reduce(function (n, m) { return n + m.zones.filter(function (z) { return z.dg; }).length; }, 0);
-    tabs.innerHTML = [["gibo", "기보", GM.gibo.filter(function (r) { return !isPrize(r); }).length], ["prize", "프라이즈", GM.gibo.filter(isPrize).length], ["npc", "NPC", GM.npc.length], ["dungeon", "던전", dgCount]].concat(window.WX_ENEMY ? [["enemy", "에너미", window.WX_ENEMY.count(GM)]] : []).map(function (t) {
+    tabs.innerHTML = [["gibo", "기보", GM.gibo.filter(function (r) { return !isPrize(r); }).length], ["prize", "프라이즈", GM.gibo.filter(isPrize).length], ["npc", "NPC", GM.npc.length], ["dungeon", "던전", dgCount]].concat(window.WX_ENEMY ? [["enemy", "에너미", window.WX_ENEMY.count(GM)]] : []).concat((window.WX_GM_WORLD || []).length ? [["world", "세계관", window.WX_GM_WORLD.length]] : []).map(function (t) {
       return '<a href="#gm" data-tab="' + t[0] + '"' + (GM.tab === t[0] ? ' aria-current="page"' : "") + ">" + t[1] + " <small>" + t[2] + "</small></a>";
     }).join("");
+  }
+  /* 세계관(GM): 글은 꾸러미(WX_GM_WORLD=[{k,md}])에만 있다. 이 파일에는 글을 적지 않는다 */
+  function worldView() {
+    var W = window.WX_GM_WORLD || []; if (!W.length) return '<p class="hint">꾸러미에 세계관 글이 없어요.</p>';
+    var c = W.filter(function (x) { return x.k === GM.world; })[0] || W[0];
+    return '<div class="rules"><nav class="toc" aria-label="GM 세계관 목차">' + W.map(function (x) { return '<div class="toc-page' + (x === c ? " on" : "") + '"><a href="#gm" data-act="world" data-id="' + e(x.k) + '"' + (x === c ? ' aria-current="page"' : "") + ">" + e(x.k) + "</a></div>"; }).join("") + '</nav><div style="min-width:0">' +
+      '<select class="toc-select" id="gm-world" aria-label="다른 글로 가기">' + W.map(function (x) { return "<option" + (x === c ? " selected" : "") + ">" + e(x.k) + "</option>"; }).join("") + "</select>" +
+      '<header class="page-head"><h1>' + e(c.k) + '</h1></header><article class="lore-doc">' + WX_LOREKIT.md(c.md) + "</article></div></div>";
   }
   function drawBody() {
     if (!q("#gm-tabs")) return;
@@ -281,6 +290,7 @@
     if (GM.tab === "gibo") body.innerHTML = msg + giboFilters() + '<div id="gm-list"></div>';
     else if (GM.tab === "prize") body.innerHTML = msg + prizeFilters() + '<div id="gm-list"></div>';
     else if (GM.tab === "npc") body.innerHTML = msg + '<div class="gm-bar"><div class="field"><label for="gm-nq">찾기</label><input id="gm-nq" type="search" data-gf="nq" value="' + e(GM.f.nq || "") + '" placeholder="이름·소속·역할"></div>' + npcFilters() + '<button type="button" class="btn small" data-act="npc-add">NPC 추가</button></div><div id="gm-list"></div>';
+    else if (GM.tab === "world") { body.innerHTML = worldView(); [].forEach.call(body.querySelectorAll(".lore-doc"), function (d) { WX_LOREKIT.wrap(d); WX_LOREKIT.decorate(d); }); return; }
     else if (GM.tab === "enemy") body.innerHTML = msg + '<div id="gm-list"></div>';
     else body.innerHTML = msg + dgFilters() + '<p class="hint">던전은 구역도에 지정된 곳이에요. 보상은 기보 탭에서 그 던전 구역에 기보를 두면 여기 함께 나와요.' + (window.WX_DG ? " '던전 짜기'를 누르면 층과 구역을 짜고 고칩니다. 고친 뒤에는 꼭 '저장'을 누르세요." : "") + '</p><div id="gm-list"></div>';
     drawList();
@@ -578,6 +588,7 @@
     if (GM.tab === "dungeon" && window.WX_DG && WX_DG.onClick(ev)) return;
     var b = ev.target.closest("[data-act]"); if (!b) return;
     var act = b.dataset.act;
+    if (act === "world") { ev.preventDefault(); GM.world = b.dataset.id; drawBody(); window.scrollTo(0, 0); return; }
     if (act === "open") { GM.open = GM.open === b.dataset.id ? "" : b.dataset.id; confirmDel = ""; GM.saved = ""; drawList(); return; }
     if (act === "npc-add") {
       if (!DB) return;
