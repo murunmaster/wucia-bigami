@@ -5,7 +5,6 @@
 var SITE = {
   name: "무협비가미",
   seal: "武俠",
-  tagline: ["새벽마다 별을 센다", "오늘은 여섯이다"],
   intro: {
     lead: "천마가 하늘에 서서 마도천하가 되어버린 세상.",
     body: [
@@ -266,7 +265,7 @@ function renderHome() {
   view.innerHTML =
     '<section class="hero" aria-label="' + esc(SITE.nav.home[0]) + '">' + mountains() +
     '<div class="blade" aria-hidden="true"></div>' +
-    '<div class="hero-text"><p class="tagline">' + esc(SITE.tagline[0]) + "　<em>" + esc(SITE.tagline[1]) + "</em></p>" +
+    '<div class="hero-text">' +
     "<h1>" + esc(SITE.name) + "</h1>" + sealHtml("hero-seal") + northHtml() + "</div>" +
     '<button class="down" type="button" id="down" aria-label="아래로">' +
     '<svg viewBox="0 0 26 54" aria-hidden="true"><path d="M13 2 C 12 14, 15 26, 13 46" stroke-width="2.4"/><path d="M5 38 C 9 42, 11 45, 13 50 C 15 45, 18 41, 22 37" stroke-width="1.8"/></svg>하산</button></section>' +
