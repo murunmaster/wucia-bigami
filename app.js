@@ -405,17 +405,14 @@ function renderMap(full) {
     return '<text class="plabel' + (p.small ? " small" : "") + '" data-prov="' + p.id + '" x="' + (+at[0]).toFixed(1) + '" y="' + (+at[1]).toFixed(1) + '">' + esc(p.name) + "</text>";
   }).join("");
   var hosted = {}; MAPD.sects.forEach(function (x) { if (x.place) hosted[x.place] = 1; });
-  var places = MAPD.places.map(function (p) {
-    var xy = mproj(p.at);
-    var h = hosted[p.id];
-    return '<g class="mk place' + (h ? " hosted" : "") + '" data-place="' + p.id + '" data-x="' + xy[0].toFixed(1) + '" data-y="' + xy[1].toFixed(1) + '">' + (!h && window.WXZ && WXZ.hasPlace(p.id) ? '<circle class="zring" r="7.5"/>' : "") + '<circle r="3.2"/>' +
-      (h ? '<text x="0" y="20" text-anchor="middle">' : '<text x="6" y="4">') + esc(p.name) + "</text></g>";
-  }).join("");
-  var sects = MAPD.sects.map(function (s) {
-    var xy = mproj(s.at);
-    return '<g class="mk sect tone-' + (GROUP_TONE[s.group] || "ink") + (s.approx ? " approx" : "") + '" data-sect="' + s.id + '" data-x="' + xy[0].toFixed(1) + '" data-y="' + xy[1].toFixed(1) + '" tabindex="0" role="button" aria-label="' + esc(s.name + " — " + s.where) + '">' +
-      (window.WXZ && WXZ.hasSect(s.id) ? '<circle class="zring" r="9.5"/>' : "") + '<rect x="-5" y="-5" width="10" height="10" rx="1.5"/><text x="8" y="4">' + esc(s.name) + "</text></g>";
-  }).join("");
+  /* 표식 하나: 바닥 고리, 세운 그림, 리본 이름표, 겹칠 때 대신 보이는 점 */
+  function mark(kind, id, name, xy, art, dot, extra, label) {
+    var w = 96, A = window.WXZ;
+    return { y: xy[1], h: '<g class="mk lm ' + kind + extra + '" data-' + (kind === "sect" ? "sect" : "place") + '="' + id + '" data-x="' + xy[0].toFixed(1) + '" data-y="' + xy[1].toFixed(1) + '" data-w="' + w + '" data-up="' + (A ? A.picH(art, w) : 60).toFixed(0) + '" data-lw="' + (A ? A.textW(name, 12) + (dot ? 37 : 26) : 60).toFixed(0) + '" tabindex="0" role="button" aria-label="' + esc(label) + '"><title>' + esc(label) + '</title><circle class="dotm' + (dot ? " tone-" + dot : "") + '" r="4.4"/><g class="spr">' + (A ? A.pic(art, 0, 0, w) : "") + "</g>" + (A ? A.ribbon(name, 1.5, 12, { dot: dot }) : "") + "</g>" };
+  }
+  var marks = MAPD.places.filter(function (p) { return !hosted[p.id]; }).map(function (p) { return mark("place", p.id, p.name, mproj(p.at), window.WXZ ? WXZ.artPlace(p.id) : "", "", "", p.name + " — " + p.kind); })
+    .concat(MAPD.sects.map(function (s) { return mark("sect", s.id, s.name, mproj(s.at), window.WXZ ? WXZ.artSect(s.id) : "", GROUP_TONE[s.group] || "ink", s.approx ? " approx" : "", s.name + " — " + s.where); }))
+    .sort(function (a, b) { return a.y - b.y; }).map(function (m) { return m.h; }).join("");
   var dyn = MAPD.dynasties.map(function (d) {
     var yr = function (y) { return y < 0 ? "前" + (-y) : String(y); };
     return '<a class="dyn" href="#map-d-' + d.id + '" data-dyn="' + d.id + '"><b>' + esc(d.name) + '<span class="han">' + esc(d.han) + "</span></b><span>" + yr(d.from) + "–" + yr(d.to) + "</span></a>";
@@ -424,21 +421,25 @@ function renderMap(full) {
   view.innerHTML = viewHead("map", "성을 누르면 그 성으로 들어가고, 산·도시·문파 표식을 누르면 설명이 열립니다. 휠이나 두 손가락으로 확대하고 끌어서 움직입니다.") +
     '<div class="atlas">' +
     '<div class="gmap-wrap"><svg class="gmap" id="gmap" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="강호도 — 중국 전도와 문파 소재지">' +
-    '<defs><pattern id="wave" width="26" height="12" patternUnits="userSpaceOnUse"><path d="M0 8 Q 6.5 3 13 8 T 26 8" fill="none" class="wave"/></pattern></defs>' +
-    '<rect class="sea" x="-4000" y="-4000" width="' + (W + 8000) + '" height="' + (H + 8000) + '"/><rect class="sea-w" x="-4000" y="-4000" width="' + (W + 8000) + '" height="' + (H + 8000) + '" fill="url(#wave)"/>' +
-    '<path class="land" d="' + GEO.land + '"/>' + GEO.lakes.map(function (l) { return '<path class="lake" d="' + l.d + '"/>'; }).join("") +
-    '<g id="g-prov">' + provs + '</g><path class="cn-outline" d="' + GEO.outline + '"/>' +
-    '<g id="g-plabel">' + plabels + '</g><g id="g-caps"></g><g id="g-place">' + places + '</g><g id="g-sect">' + sects + '</g><g id="g-zlink"></g><g id="g-znode"></g>' +
+    '<rect class="far" x="-4000" y="-4000" width="' + (W + 8000) + '" height="' + (H + 8000) + '"/>' +
+    '<image class="g0" href="art/g0.webp" x="' + -W * .25 + '" y="' + -H * .25 + '" width="' + W * 1.5 + '" height="' + H * 1.5 + '" preserveAspectRatio="none"/><g id="g-tiles"></g>' +
+    '<rect class="dusk" x="-4000" y="-4000" width="' + (W + 8000) + '" height="' + (H + 8000) + '"/>' +
+    '<g id="g-prov">' + provs + '</g><path id="g-veil" fill-rule="evenodd"/><path class="cn-outline" d="' + GEO.outline.split(/(?=M)/).filter(function (d) { return d.length > 78; }).join("") + '"/>' +
+    '<g id="g-caps"></g><g id="g-zlink"></g><g id="g-marks">' + marks + '</g><g id="g-plabel">' + plabels + '</g><g id="g-znode"></g>' +
     "</svg>" +
     '<div class="gmap-ctl"><button type="button" class="btn small" id="mz-in" aria-label="확대">＋</button><button type="button" class="btn small" id="mz-out" aria-label="축소">－</button><button type="button" class="btn small" id="mz-home">전도</button></div>' +
-    '<div class="gmap-crumb" id="mcrumb"></div></div>' +
+    '<div class="gmap-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="gmap-crumb" id="mcrumb"></div></div>' +
     '<aside class="atlas-panel" id="mpanel" aria-live="polite"></aside>' +
     '<section class="zone-host" id="mzone" aria-live="polite" hidden></section>' + yulIndexHtml() + "</div>" +
     '<section class="dynbar" aria-label="왕조 연표"><div class="lbl">제왕연표 帝王年表 — 누르면 도읍이 지도에 표시됩니다</div><div class="dynrow" id="dynrow">' + dyn + "</div></section>";
 
   bindYulKinds();
   var svg = $("#gmap");
-  MAPST = { vb: HOME_VIEW(), svg: svg, sel: null, theme: null, dyn: null, anim: 0 };
+  MAPST = { vb: HOME_VIEW(), svg: svg, sel: null, theme: null, dyn: null, anim: 0, tiles: {}, zt: 0 };
+  MAPST.marks = [].map.call(svg.querySelectorAll("#g-marks .mk"), function (g) {
+    var d = g.dataset, host = d.sect ? mfind(MAPD.sects, d.sect) : null;
+    return { g: g, x: +d.x, y: +d.y, w: +d.w, up: +d.up, lw: +d.lw, pr: d.sect ? (host && host.group === "오대문파" ? 5 : 4) : window.WXZ && WXZ.hasPlace(d.place) ? 2 : 1, dx: 0, dy: 0, sect: !!d.sect };
+  });
   setVB(clampVB(fitAspect(HOME_VIEW())));
   window.addEventListener("resize", function () { if (MAPST && MAPST.svg === svg) setVB(clampVB(fitAspect(Object.assign({}, MAPST.vb)))); });
   bindMapPointer(svg);
@@ -449,7 +450,7 @@ function renderMap(full) {
     if (e.key !== "Enter" && e.key !== " ") return;
     var zp = e.target.closest("[data-zid]"); if (zp) { e.preventDefault(); zonePick(zp); return; }
     var zg = e.target.closest("[data-go]"); if (zg) { e.preventDefault(); var zv = zg.dataset.go.split(":"); location.hash = "map-" + zv[0] + "-" + zv[1]; return; }
-    var g = e.target.closest("[data-sect]"); if (g) { e.preventDefault(); location.hash = "map-s-" + g.dataset.sect; }
+    var g = e.target.closest("[data-sect],[data-place]"); if (g) { e.preventDefault(); location.hash = g.dataset.sect ? "map-s-" + g.dataset.sect : "map-x-" + g.dataset.place; }
   });
   mapSelect(full, true);
 }
@@ -461,11 +462,58 @@ function setVB(v) {
   var z = GEO.w / v.w; st.zoom = z;
   var r = st.svg.getBoundingClientRect(), ppu = r.width ? Math.min(r.width / v.w, (r.height || r.width) / v.h) : 1;
   var s = (1 / ppu) * Math.min(1.25, 0.9 + 0.08 * Math.log(z + 1));
-  [].forEach.call(st.svg.querySelectorAll(".mk"), function (g) { g.setAttribute("transform", "translate(" + g.dataset.x + " " + g.dataset.y + ") scale(" + s.toFixed(3) + ")"); });
-  $("#g-plabel").setAttribute("font-size", ((14 + Math.min(6, z)) / ppu).toFixed(2));
+  [].forEach.call(st.svg.querySelectorAll(".mk:not(.lm)"), function (g) { g.setAttribute("transform", "translate(" + g.dataset.x + " " + g.dataset.y + ") scale(" + s.toFixed(3) + ")"); });
+  var small = r.width < 560, k = Math.min(1.2, .53 + .16 * Math.max(0, z - 1)) * (small ? .74 : 1);
+  st.svg.style.setProperty("--k", k.toFixed(3));
+  if (st.zt) st.svg.style.setProperty("--zk", Math.max(.45, Math.min(1.5, Math.pow(z / st.zt, .6))).toFixed(3));
+  sortMarks(st, v, ppu, s, k, z);
+  drawTiles(st, v, z);
+  if (!st.pl) st.pl = [].map.call(st.svg.querySelectorAll(".plabel:not(.small)"), function (t) { var P = provOf(t.dataset.prov); return { t: t, x: +t.getAttribute("x"), y: +t.getAttribute("y"), n: P.name.length, a: (P.bbox[2] - P.bbox[0]) * (P.bbox[3] - P.bbox[1]) }; }).sort(function (a, b) { return b.a - a.a; });
+  var fpx = (small ? 11 : 13) + Math.min(6, z), seen = [];
+  st.pl.forEach(function (q) {
+    var X = q.x * ppu, Y = q.y * ppu, w = q.n * fpx * .58 + 2, b = [X - w, Y - fpx * .6, X + w, Y + fpx * .6], bad = seen.some(function (c) { return b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]; });
+    if (!bad) seen.push(b); if (q.bad !== bad) { q.bad = bad; q.t.style.display = bad ? "none" : ""; }
+  });
+  $("#g-plabel").setAttribute("font-size", ((small ? 11 : 13) + Math.min(6, z)) / ppu);
   var zl = $("#g-zlink"); if (zl) zl.style.setProperty("--u", (1 / ppu).toFixed(4));
-  st.svg.classList.toggle("z2", z >= 1.8);
+  st.svg.classList.toggle("z2", z >= 1.8); st.svg.classList.toggle("near", z >= 1.75);
   st.svg.classList.toggle("z3", z >= 3.2);
+}
+/* 겹치는 그림은 앞자리만 세우고 나머지는 점으로 줄인다. 확대하면 다시 선다 */
+function sortMarks(st, v, ppu, s, k, z) {
+  if (!st.marks) return;
+  var pad = z < 1.35 ? 1 : Math.pow(1.35 / z, 2.2), boxes = [], labs = [], zone = st.svg.classList.contains("zonemode");
+  if (!st.nudge) {
+    st.nudge = 1; var N = st.marks.filter(function (m) { return m.sect; }).map(function (m) { return { m: m, px: m.x * ppu, py: m.y * ppu, x: m.x * ppu, y: m.y * ppu, hw: m.w * .53 * .37, up: m.up * .53 * .74, dn: 1 }; });
+    if (window.WXZ) WXZ.spread(N, null, 200); N.forEach(function (n) { n.m.dx = n.x - n.px; n.m.dy = n.y - n.py; });
+  }
+  var hit = function (list, b) { for (var i = 0; i < list.length; i++) { var c = list[i]; if (b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]) return true; } return false; };
+  st.marks.map(function (m) { var hi = m.g.classList.contains("hi"); return { m: m, hi: hi, p: m.pr + (hi ? 20 : 0) }; }).sort(function (a, b) { return b.p - a.p || a.m.y - b.m.y; }).forEach(function (o) {
+    var m = o.m, X = (m.x - v.x) * ppu + m.dx * pad, Y = (m.y - v.y) * ppu + m.dy * pad, W = v.w * ppu, H = v.h * ppu, cls = "";
+    m.g.setAttribute("transform", "translate(" + (X / ppu + v.x).toFixed(2) + " " + (Y / ppu + v.y).toFixed(2) + ") scale(" + (1 / ppu).toFixed(4) + ")");
+    if (X < -90 || X > W + 90 || Y < -20 || Y > H + 130) cls = "off";
+    else {
+      var b = [X - m.w * k * .36, Y - m.up * k * .74, X + m.w * k * .36, Y];
+      if (!o.hi && (hit(boxes, b) || (z < 1.75 && m.pr < 4))) { cls = z < 1.75 && m.pr < 4 ? "off" : "min"; }
+      else {
+        boxes.push(b);
+        var l = [X - m.lw / 2, Y + 3, X + m.lw / 2, Y + 20];
+        if (!o.hi && (zone || z < 1.6 || hit(labs, l))) cls = "nolab"; else labs.push(l);
+      }
+    }
+    if (m.cls !== cls) { m.g.classList.remove("off", "min", "nolab"); if (cls) m.g.classList.add(cls); m.cls = cls; }
+  });
+}
+/* 가까이 가면 자세한 땅을 필요한 칸만 불러온다 */
+function drawTiles(st, v, z) {
+  if (z < 1.75) return;
+  var nx = 8, ny = 5, tw = GEO.w / nx, th = GEO.h / ny, i, j, host = $("#g-tiles");
+  for (j = Math.max(0, Math.floor(v.y / th)); j <= Math.min(ny - 1, Math.floor((v.y + v.h) / th)); j++) for (i = Math.max(0, Math.floor(v.x / tw)); i <= Math.min(nx - 1, Math.floor((v.x + v.w) / tw)); i++) {
+    var key = i + "-" + j; if (st.tiles[key]) continue; st.tiles[key] = 1;
+    var im = document.createElementNS("http://www.w3.org/2000/svg", "image");
+    im.setAttribute("href", "art/g1-" + key + ".webp"); im.setAttribute("x", (i * tw - .06).toFixed(2)); im.setAttribute("y", (j * th - .06).toFixed(2)); im.setAttribute("width", (tw + .12).toFixed(2)); im.setAttribute("height", (th + .12).toFixed(2)); im.setAttribute("preserveAspectRatio", "none");
+    im.addEventListener("load", function () { this.classList.add("in"); }); host.appendChild(im);
+  }
 }
 function clampVB(v) {
   var W = GEO.w, H = GEO.h, minW = W / 14, maxW = W * 1.15;
@@ -600,7 +648,7 @@ function mapSelect(full, first) {
       target = { x: xy[0] - 90, y: xy[1] - 55, w: 180, h: 110 };
       var th = MAPD.themes.filter(function (t) { return t.places.indexOf(X.id) >= 0; });
       var PP = provOf(X.prov);
-      html = '<div class="lbl">' + esc(X.kind) + "</div><h2>" + esc(X.name) + '<span class="han">' + esc(X.han) + "</span></h2>" +
+      html = (window.WXZ ? WXZ.img(WXZ.artPlace(X.id)) : "") + '<div class="lbl">' + esc(X.kind) + "</div><h2>" + esc(X.name) + '<span class="han">' + esc(X.han) + "</span></h2>" +
         (PP ? '<p class="meta"><a href="#map-p-' + PP.id + '">' + esc(PP.name) + "</a></p>" : "") +
         '<p class="prose-s">' + esc(X.desc) + "</p>" +
         listBlock("이곳의 문파", here.map(sectLink)) +
@@ -614,7 +662,7 @@ function mapSelect(full, first) {
       var grp = GROUPS[S.group], cond = grp && grp.schools[S.name];
       var PL = S.place && mfind(MAPD.places, S.place);
       var mgCount = hasData ? DATA.muk.filter(function (r) { return r.s === S.name; }).length : 0;
-      html = '<div class="lbl">' + esc(S.group) + (grp ? " · " + esc(grp.field) + " 분야" : "") + '</div><h2><span class="seal-dot tone-' + (GROUP_TONE[S.group] || "ink") + '"></span>' + esc(S.name) + "</h2>" +
+      html = (window.WXZ ? WXZ.img(WXZ.artSect(S.id)) : "") + '<div class="lbl">' + esc(S.group) + (grp ? " · " + esc(grp.field) + " 분야" : "") + '</div><h2><span class="seal-dot tone-' + (GROUP_TONE[S.group] || "ink") + '"></span>' + esc(S.name) + "</h2>" +
         '<p class="meta"><span>소재지 <b>' + esc(S.where) + "</b></span></p>" +
         (S.approx ? '<p class="hint">정확한 자리가 정해지지 않아 대략 찍었어요(점선 표식).</p>' : "") +
         (cond ? '<p class="prose-s">조건: 《' + cond.map(esc).join("》·《") + "》 중 하나를 익힐 것</p>" : "") +
@@ -662,7 +710,10 @@ function mapSelect(full, first) {
   panel.innerHTML = html;
   if (window.WXZ) {
     WXZ.show($("#mzone"), kind, id);
-    var ZL = WXZ.layerFor ? WXZ.layerFor(kind, id) : null;
+    var ZL = WXZ.layerFor ? WXZ.layerFor(kind, id, function (bx) {
+      var fv = clampVB(fitAspect(Object.assign({}, bx || target || HOME_VIEW()))), fr = st.svg.getBoundingClientRect(); st.zt = GEO.w / fv.w;
+      return { vb: fv, ppu: fr.width ? Math.min(fr.width / fv.w, (fr.height || fr.width) / fv.h) : 1, sw: fr.width || 800 };
+    }) : null;
     if (ZL && kind !== "p" && ZL.box) target = ZL.box;
     $("#g-zlink").innerHTML = ZL ? ZL.lines : ""; $("#g-znode").innerHTML = ZL ? ZL.nodes : "";
     st.svg.classList.toggle("zonemode", !!ZL);
@@ -682,6 +733,7 @@ function mapSelect(full, first) {
   [].forEach.call(st.svg.querySelectorAll("[data-place]"), function (g) { g.classList.toggle("hi", hiPlaces.indexOf(g.dataset.place) >= 0); });
   [].forEach.call(st.svg.querySelectorAll("[data-sect]"), function (g) { g.classList.toggle("hi", hiSects.indexOf(g.dataset.sect) >= 0); });
   st.svg.classList.toggle("theme", kind === "t" || kind === "d");
+  var vp = focusProv && provOf(focusProv); $("#g-veil").setAttribute("d", vp ? "M-4000 -4000H6000V6000H-4000z" + vp.d : "");
   $("#g-caps").innerHTML = caps.map(function (c) {
     var xy = mproj([c[1], c[2]]);
     return '<g class="mk cap" data-x="' + xy[0].toFixed(1) + '" data-y="' + xy[1].toFixed(1) + '"><circle r="6"/><circle r="2.4" class="dot"/><text x="9" y="4">' + esc(c[0]) + "</text></g>";
@@ -694,7 +746,7 @@ function mapSelect(full, first) {
   crumb.innerHTML = crumbs.join("<i>›</i>");
   flyTo(target || HOME_VIEW());
 }
-function HOME_VIEW() { var a = mproj([70, 55.5]), b = mproj([138, 17]); return { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] }; }
+function HOME_VIEW() { var nr = window.innerWidth < 560, a = mproj(nr ? [73, 55] : [70, 55.5]), b = mproj(nr ? [133, 17] : [138, 17]); return { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] }; }
 function padBox(b, p) { return { x: b.x - b.w * p, y: b.y - b.h * p, w: b.w * (1 + 2 * p), h: b.h * (1 + 2 * p) }; }
 function listBlock(title, items) {
   items = items.filter(Boolean); if (!items.length) return "";
@@ -754,7 +806,7 @@ function mapOverview() {
     '<div class="field"><label for="m-q">찾기</label><input id="m-q" type="search" placeholder="성·산·도시·문파·지율 이름" autocomplete="off"></div><div id="m-res"></div>' +
     '<div class="mlist"><h3>묶음</h3><div class="chips">' + MAPD.themes.map(function (t) { return '<a class="chip" href="#map-t-' + t.id + '">' + esc(t.name) + "</a>"; }).join("") + "</div></div>" +
     (window.WX_FIELD ? '<div class="mlinks"><a class="btn small" href="#map-f">전장도(戰場圖) — 전투 격자맵</a>' + (window.WX_BOARD ? '<a class="btn small" href="#map-b">전투판(戰鬪板) — 함께 하는 전투</a>' : "") + "</div>" : "") +
-    '<div class="mlist"><h3>문파 표식</h3><ul class="legend">' + groups + '<li><span class="seal-dot approx"></span>점선: 위치 미정</li><li><span class="zring-dot"></span>고리: 구역도가 있는 곳</li></ul></div>' +
+    '<div class="mlist"><h3>문파 표식</h3><ul class="legend">' + groups + '<li><span class="seal-dot approx"></span>점선 이름표: 위치 미정</li><li><span class="zring-dot"></span>동그란 점: 겹쳐 둔 곳. 확대하면 그림이 선다</li></ul></div>' +
     '<p class="hint">지역을 누르면 지도 위에 그 지역의 구역과 길이 그려지고, 구역을 누르면 이 칸에 설명이 열립니다. 문파나 명승을 누르면 지도 아래에 그곳의 구역도가 열립니다.</p>' +
     listBlock("한 점에 찍지 않는 세력", MAPD.roaming.map(function (r) { return "<b>" + esc(r.name) + '</b> <span class="hint">' + esc(r.where) + "</span>"; }));
 }

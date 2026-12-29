@@ -320,50 +320,12 @@ details.lore-d[open] > summary::before { content: "－ "; }
 .gmap-wrap { position: relative; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--paper-2); min-width: 0; }
 .gmap { display: block; width: 100%; height: clamp(360px, 68vh, 720px); touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .gmap:active { cursor: grabbing; }
-.gmap .sea { fill: color-mix(in srgb, var(--mist) 28%, var(--paper)); }
-.gmap .wave { stroke: var(--mist); stroke-width: .7; opacity: .55; }
-.gmap .land { fill: color-mix(in srgb, var(--mist) 22%, var(--paper-2)); stroke: var(--mist); stroke-width: .8; vector-effect: non-scaling-stroke; }
-.gmap .lake { fill: color-mix(in srgb, var(--jade) 22%, var(--paper)); stroke: var(--mist); stroke-width: .6; vector-effect: non-scaling-stroke; }
-.gmap .prov { fill: var(--paper); stroke: var(--ink); stroke-opacity: .38; stroke-width: .7; vector-effect: non-scaling-stroke; cursor: pointer; transition: fill .2s; }
-.gmap .prov:hover { fill: color-mix(in srgb, var(--jade) 10%, var(--paper)); }
-.gmap.focus .prov { fill: color-mix(in srgb, var(--mist) 18%, var(--paper)); }
-.gmap .prov.on { fill: var(--paper); stroke-opacity: .9; stroke-width: 1.6; }
-.gmap .prov.outer { fill: color-mix(in srgb, var(--mist) 22%, var(--paper)); stroke-dasharray: 3 2; }
-.gmap .prov.outer.on { fill: color-mix(in srgb, var(--mist) 10%, var(--paper)); }
-.gmap .prov.tint { fill: color-mix(in srgb, var(--jy) 17%, var(--paper)); }
-.gmap .prov.tint:hover { fill: color-mix(in srgb, var(--jy) 30%, var(--paper)); }
-.gmap.focus .prov.tint { fill: color-mix(in srgb, var(--jy) 9%, color-mix(in srgb, var(--mist) 18%, var(--paper))); }
-.gmap .prov.tint.on { fill: color-mix(in srgb, var(--jy) 14%, var(--paper)); }
-.gmap .cn-outline { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-opacity: .75; vector-effect: non-scaling-stroke; pointer-events: none; }
-.gmap .plabel { font-family: var(--f-display); fill: var(--ink-soft); text-anchor: middle; dominant-baseline: middle; pointer-events: none; letter-spacing: .15em; }
-.gmap .plabel.small { display: none; }
-.gmap.z3 .plabel.small { display: inline; }
-.gmap .mk text { font-family: var(--f-display); font-size: 13px; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
-.gmap .place { cursor: pointer; display: none; }
-.gmap.z2 .place, .gmap .place.hi { display: inline; }
-.gmap.z2 .place.hosted { display: none; }
-.gmap .place.hosted.hi { display: inline; }
-.gmap .place.hosted circle { r: 7; fill: none; stroke-width: 1.2; }
-.gmap.theme .sect:not(.hi) text { display: none; }
-.gmap .place circle { fill: var(--paper); stroke: var(--ink); stroke-width: 1.4; }
-.gmap .place.hi circle { fill: var(--ink); }
-.gmap.theme .place:not(.hi) { opacity: .35; }
-.gmap .sect { cursor: pointer; }
-.gmap .sect rect { stroke: var(--paper); stroke-width: 1.2; }
-.gmap .sect.approx rect { stroke: var(--ink); stroke-dasharray: 2 1.6; fill-opacity: .6; }
-.gmap .sect text { font-size: 12px; display: none; }
-.gmap.z2 .sect text, .gmap .sect.hi text, .gmap .sect.tone-cin text, .gmap .sect.tone-mist text { display: inline; }
-.gmap.focus .sect:not(.hi) { opacity: .5; }
-.gmap.theme .sect:not(.hi) { opacity: .25; }
-.gmap .sect.hi rect { stroke: var(--cinnabar); stroke-width: 2; }
-.gmap .sect:focus-visible { outline: none; }
-.gmap .sect:focus-visible rect { stroke: var(--ink); stroke-width: 2.4; }
-.tone-jade rect, .seal-dot.tone-jade { fill: var(--jade); background: var(--jade); }
-.tone-gold rect, .seal-dot.tone-gold { fill: var(--gold-dull); background: var(--gold-dull); }
-.tone-ink rect, .seal-dot.tone-ink { fill: var(--ink-soft); background: var(--ink-soft); }
-.tone-soft rect, .seal-dot.tone-soft { fill: var(--ink); background: var(--ink); }
-.tone-cin rect, .seal-dot.tone-cin { fill: var(--cinnabar); background: var(--cinnabar); }
-.tone-mist rect, .seal-dot.tone-mist { fill: var(--mist); background: var(--mist); }
+.seal-dot.tone-jade { background: var(--jade); }
+.seal-dot.tone-gold { background: var(--gold-dull); }
+.seal-dot.tone-ink { background: var(--ink-soft); }
+.seal-dot.tone-soft { background: var(--ink); }
+.seal-dot.tone-cin { background: var(--cinnabar); }
+.seal-dot.tone-mist { background: var(--mist); }
 .gmap .cap circle { fill: none; stroke: var(--cinnabar); stroke-width: 1.6; }
 .gmap .cap .dot { fill: var(--cinnabar); stroke: none; }
 .gmap .cap text { fill: var(--cinnabar); }
@@ -438,18 +400,6 @@ details.lore-d[open] > summary::before { content: "－ "; }
 .zmeta { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 16px; font-family: var(--f-ui); font-size: .84rem; color: var(--ink-soft); }
 .zmeta b { color: var(--ink); font-weight: 400; }
 .zscroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.zmap { display: block; width: 100%; min-width: 520px; height: auto; }
-.zmap .zb rect { fill: var(--paper); stroke: var(--ink-soft); stroke-width: .8; }
-.zmap .zb.home rect { fill: color-mix(in srgb, var(--cinnabar) 13%, var(--paper)); stroke: var(--cinnabar); stroke-width: 1.1; }
-.zmap .zb.out rect { fill: none; stroke-dasharray: 4 3; }
-.zmap .zb text { text-anchor: middle; dominant-baseline: central; fill: var(--ink); }
-.zmap .zb .n { font-family: var(--f-body); font-weight: 700; font-size: 14px; }
-.zmap .zb .t { font-family: var(--f-ui); font-size: 11.5px; fill: var(--ink-soft); }
-.zmap .zb.home .t { fill: var(--cinnabar); }
-.zmap .zb.out .n { font-family: var(--f-ui); font-weight: 400; font-size: 12px; fill: var(--ink-soft); }
-.zmap .zb.go { cursor: pointer; }
-.zmap .zb.go:hover rect, .zmap .zb.go:focus-visible rect { stroke: var(--jade); stroke-width: 1.8; }
-.zmap .zb.go:focus { outline: none; }
 .zl { fill: none; stroke-linecap: round; }
 .zl.road, .zl.one { stroke: var(--ink-soft); stroke-width: 1.4; }
 .zl.rough { stroke: var(--gold-dull); stroke-width: 2; stroke-dasharray: 2 3.5; stroke-linecap: butt; }
@@ -471,7 +421,6 @@ details.lore-d[open] > summary::before { content: "－ "; }
 .zt td.tg { white-space: nowrap; color: var(--ink-soft); }
 .zt td:nth-child(3) { min-width: 14em; }
 .zt td.cn { color: var(--ink-soft); min-width: 10em; }
-.gmap .zring { fill: none; stroke: var(--jade); stroke-width: 1.2; opacity: .75; }
 .zring-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1.2px solid var(--jade); margin-right: 6px; vertical-align: -1px; }
 @media (max-width: 860px) { .atlas-panel { grid-row: auto; } .zone-host { grid-column: auto; } }
 .zinfo { margin: 6px 0 0; display: grid; gap: 6px; max-width: 72ch; }
@@ -481,25 +430,6 @@ details.lore-d[open] > summary::before { content: "－ "; }
 .zinfo dd { margin: 0; line-height: 1.7; }
 @media (max-width: 520px) { .zinfo div { grid-template-columns: 1fr; gap: 0; } }
 /* 전도 위 지역 구역도 */
-.gmap .zg { fill: none; stroke-linecap: round; stroke-width: calc(var(--u, 1) * 1.7px); pointer-events: none; }
-.gmap .zg.road { stroke: var(--ink-soft); }
-.gmap .zg.rough { stroke: var(--gold-dull); stroke-width: calc(var(--u, 1) * 2.2px); stroke-dasharray: calc(var(--u, 1) * 2.5px) calc(var(--u, 1) * 3.5px); stroke-linecap: butt; }
-.gmap .zg.water { stroke: color-mix(in srgb, #3f7cb0 72%, var(--ink-soft)); stroke-width: calc(var(--u, 1) * 2.2px); stroke-dasharray: calc(var(--u, 1) * 8px) calc(var(--u, 1) * 3px); stroke-linecap: butt; }
-.gmap .zg.qing { stroke: var(--jade); stroke-width: calc(var(--u, 1) * 2.8px); stroke-dasharray: calc(var(--u, 1) * .1px) calc(var(--u, 1) * 5.5px); }
-.gmap .zg.secret { stroke: var(--cinnabar); stroke-dasharray: calc(var(--u, 1) * 5px) calc(var(--u, 1) * 4px); stroke-linecap: butt; }
-.gmap .zg.ghost { opacity: .5; }
-.gmap .zn rect { fill: var(--paper); stroke: var(--ink-soft); stroke-width: .8; }
-.gmap .zn text { font-family: var(--f-ui); font-size: 11.5px; fill: var(--ink); }
-.gmap .zn.cap rect { stroke: var(--ink); stroke-width: 1.4; }
-.gmap .zn.home rect { fill: color-mix(in srgb, var(--cinnabar) 14%, var(--paper)); stroke: var(--cinnabar); stroke-width: 1.1; }
-.gmap .zn.home text { fill: var(--cinnabar); }
-.gmap .zn.ghost rect { fill: color-mix(in srgb, var(--paper) 70%, transparent); stroke-dasharray: 3 2; }
-.gmap .zn.ghost text { fill: var(--ink-soft); }
-.gmap .zn[data-go] { cursor: pointer; }
-.gmap .zn[data-go]:hover rect, .gmap .zn[data-go]:focus-visible rect { stroke: var(--jade); stroke-width: 1.8; }
-.gmap .zn:focus { outline: none; }
-.gmap.zonemode #g-place, .gmap.zonemode #g-sect { opacity: .22; }
-.gmap.zonemode #g-plabel { opacity: .35; }
 /* 구역 설명 카드 */
 .zcard { position: relative; padding: 12px 14px; border: 1px solid var(--jade); border-radius: var(--r); background: var(--paper); }
 .zcard-in, .zsel { display: grid; gap: 6px; }
@@ -513,11 +443,6 @@ details.lore-d[open] > summary::before { content: "－ "; }
 .zx:hover, .zx:focus-visible { color: var(--ink); }
 .zsel { padding: 10px 12px; border: 1px dashed var(--line); border-radius: var(--r); }
 .zsel .zcard-in { gap: 6px; }
-.zmap .zb.pick { cursor: pointer; }
-.zmap .zb.pick:hover rect, .zmap .zb.pick:focus-visible rect, .zmap .zb.on rect { stroke: var(--jade); stroke-width: 1.8; }
-.zmap .zb.pick:focus { outline: none; }
-.gmap .zn[data-zid] { cursor: pointer; }
-.gmap .zn[data-zid]:hover rect, .gmap .zn[data-zid]:focus-visible rect, .gmap .zn.on rect { stroke: var(--jade); stroke-width: 2; }
 /* 룰북 자료 단추 */
 .rulebar { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 4px 0 26px; }
 .rulebar .rb { position: relative; display: grid; gap: 2px; padding: 12px 14px 12px 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--paper-2); color: var(--ink); text-decoration: none; min-width: 0; }
@@ -589,9 +514,6 @@ details.lore-d[open] > summary::before { content: "－ "; }
 .doc.rich .rel .rel-a::after { content: " →"; color: var(--jade); }
 .doc.rich .rel .rel-a:hover { background: color-mix(in srgb, var(--jade) 12%, var(--paper-2)); }
 /* 던전 */
-.zmap .zb.dg rect { stroke: var(--gold-dull); stroke-width: 1.4; stroke-dasharray: 6 2 1 2; }
-.zmap .zb.dg .t { fill: var(--gold-dull); }
-.gmap .zn.dg rect { stroke: var(--gold-dull); stroke-width: 1.6; stroke-dasharray: 5 2 1 2; }
 .zchip.dg { color: var(--gold-dull); border-color: color-mix(in srgb, var(--gold-dull) 50%, var(--line)); }
 .zgm { margin: 0; font-size: .88rem; padding: 6px 10px; border-left: 2px solid var(--cinnabar); border-radius: 0; background: color-mix(in srgb, var(--cinnabar) 6%, var(--paper)); }
 .zgm b { font-family: var(--f-ui); font-weight: 400; font-size: .74rem; color: var(--cinnabar); margin-right: 6px; }
@@ -1053,7 +975,6 @@ textarea.grow { field-sizing: content; min-height: 4.5em; max-height: 75vh; }
 
 /* ── 지율(地律) ── */
 .jyb { stroke: none !important; pointer-events: none; fill: color-mix(in srgb, var(--jy) 80%, var(--ink)) !important; }
-.zmap .zb rect.jyb, .gmap .zn rect.jyb { stroke: none; }
 .zsw.jy { height: 3px; border: 0; background: linear-gradient(90deg, #b5722c 50%, #4f7a5b 50%); vertical-align: middle; }
 .zmood { margin: 0; font-family: var(--f-body); font-size: 1rem; line-height: 1.7; color: var(--ink); max-width: 46ch; }
 .zyul { margin: 0; line-height: 1.65; font-size: .92rem; padding: 6px 10px; border-left: 3px solid color-mix(in srgb, var(--jy) 80%, var(--ink)); background: color-mix(in srgb, var(--jy) 9%, var(--paper)); }
@@ -1089,3 +1010,121 @@ textarea.grow { field-sizing: content; min-height: 4.5em; max-height: 75vh; }
 .ypr li { padding-left: 9px; border-left: 3px solid color-mix(in srgb, var(--jy) 80%, var(--ink)); line-height: 1.5; font-size: .92rem; }
 .ypr li a { color: var(--ink); }
 .ypr li .hint { font-size: .8rem; }
+
+/* ═════ 강호도의 그림 ═════ 색은 그림에 맞춘 고정값. 어두운 화면에서는 .dusk가 땅만 어둡게 덮는다 */
+.gmap { --rb: #f4e8c9; --rbd: #d9c49a; --rbl: #5b4536; --rbt: #3b2c24; --k: .4; --zk: 1; }
+.gmap .far { fill: #e8dcc0; }
+.gmap .dusk { fill: #10131f; opacity: 0; pointer-events: none; }
+.gmap image { pointer-events: none; }
+.gmap #g-tiles image { opacity: 0; transition: opacity .35s; }
+.gmap #g-tiles image.in { opacity: 1; }
+.gmap .prov { fill: rgba(255, 248, 226, 0); stroke: #6b5140; stroke-opacity: .55; stroke-width: 1.1; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; cursor: pointer; transition: fill .2s; }
+.gmap .prov:hover { fill: rgba(255, 248, 226, .3); }
+.gmap .prov.on { stroke-opacity: 0; }
+.gmap .prov.on:hover { fill: rgba(255, 248, 226, 0); }
+.gmap #g-veil { fill: #e8dcc0; fill-opacity: .56; stroke: #fdf6e2; stroke-width: 5; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.gmap .cn-outline { fill: none; stroke: #5b4536; stroke-width: 1.4; stroke-opacity: .5; vector-effect: non-scaling-stroke; pointer-events: none; }
+.gmap .plabel { font-family: var(--f-display); fill: #3b2c24; stroke: #f8efd6; stroke-width: .22em; stroke-linejoin: round; paint-order: stroke; text-anchor: middle; dominant-baseline: middle; pointer-events: none; letter-spacing: .12em; }
+.gmap .plabel.small { display: none; }
+.gmap.near .plabel { opacity: .5; }
+.gmap.zonemode .plabel, .gmap.focus .plabel { opacity: 0; }
+.rb text { font-family: var(--f-display); fill: var(--rbt, #3b2c24); text-anchor: middle; pointer-events: none; }
+.rb .rm { fill: var(--rb, #f4e8c9); stroke: var(--rbl, #5b4536); stroke-width: 1.1; stroke-linejoin: round; }
+.rb .rt { fill: var(--rbd, #d9c49a); stroke: var(--rbl, #5b4536); stroke-width: 1; stroke-linejoin: round; }
+.rb .rd { stroke: #fdf6e2; stroke-width: 1; }
+.rb.home .rm { fill: #f1cfae; stroke: #97392f; }
+.rb.home .rt { fill: #c96f58; stroke: #97392f; }
+.rb.home text { fill: #7c241c; }
+.rb.dg .rm { fill: #e6d6a4; stroke: #7c6431; }
+.rb.dg .rt { fill: #b99a55; stroke: #7c6431; }
+.rb.out .rm { fill: #ece6d4; stroke: #8a7c6b; stroke-dasharray: 3 2; }
+.rb.out .rt { fill: #d3cab3; stroke: #8a7c6b; }
+.rb.out text { fill: #5f5347; }
+.rb rect.jyb, .rb .jyb { fill: var(--jy); stroke: none; }
+.gmap .tone-jade.rd, .gmap .dotm.tone-jade { fill: #4a6b5d; }
+.gmap .tone-gold.rd, .gmap .dotm.tone-gold { fill: #a5853f; }
+.gmap .tone-ink.rd, .gmap .dotm.tone-ink { fill: #6a6258; }
+.gmap .tone-soft.rd, .gmap .dotm.tone-soft { fill: #221c1a; }
+.gmap .tone-cin.rd, .gmap .dotm.tone-cin { fill: #a8322d; }
+.gmap .tone-mist.rd, .gmap .dotm.tone-mist { fill: #7f9aa3; }
+.gmap .lm { cursor: pointer; }
+.gmap .lm .spr { transform: scale(var(--k)); transition: filter .15s; }
+.gmap .dotm { display: none; fill: #f4e8c9; stroke: #fdf6e2; stroke-width: 1.4; }
+.gmap .place .dotm { fill: #8d7355; }
+.gmap .lm.off { display: none; }
+.gmap .lm.min .spr, .gmap .lm.min .rb, .gmap .lm.nolab .rb { display: none; }
+.gmap .lm.min .dotm { display: inline; }
+.gmap .lm:hover .rb, .gmap .lm:focus-visible .rb { display: inline; }
+.gmap .lm:hover .spr, .gmap .lm:focus-visible .spr { display: inline; filter: brightness(1.1) drop-shadow(0 0 4px #ffe9a8); }
+.gmap .lm:hover .dotm, .gmap .lm:focus-visible .dotm { display: none; }
+.gmap .lm:focus { outline: none; }
+.gmap .lm.hi .rb .rm { fill: #fbe3b4; stroke-width: 1.6; }
+.gmap .lm.approx .rb .rm { stroke-dasharray: 3 2; }
+.gmap.focus .lm:not(.hi) { opacity: .42; }
+.gmap.theme .lm:not(.hi) { opacity: .3; }
+.gmap.zonemode .lm { opacity: .3; pointer-events: none; }
+.gmap.zonemode .lm.hi { display: none; }
+.gmap .cap text { font-family: var(--f-display); font-size: 14px; fill: #97231e; paint-order: stroke; stroke: #fbf1d8; stroke-width: 3.4px; stroke-linejoin: round; pointer-events: none; }
+/* 길: 크림색 테를 두른 길 */
+.gmap .zg, .zl { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.gmap .zg { pointer-events: none; stroke-width: calc(var(--u, 1) * 3.2px); }
+.gmap .zg.cs { stroke-width: calc(var(--u, 1) * 6.4px); stroke: #fbf1d6 !important; stroke-dasharray: none !important; opacity: .92; }
+.gmap .zg.road { stroke: #a07a4e; }
+.gmap .zg.rough { stroke: #7a5a3c; stroke-dasharray: calc(var(--u, 1) * 2px) calc(var(--u, 1) * 6px); }
+.gmap .zg.water { stroke: #3f86a8; stroke-dasharray: calc(var(--u, 1) * 9px) calc(var(--u, 1) * 6px); }
+.gmap .zg.qing { stroke: #4b8a68; stroke-dasharray: calc(var(--u, 1) * .1px) calc(var(--u, 1) * 6.5px); stroke-width: calc(var(--u, 1) * 4px); }
+.gmap .zg.secret { stroke: #b03a31; stroke-dasharray: calc(var(--u, 1) * 5px) calc(var(--u, 1) * 6px); }
+.gmap .zg.ghost { opacity: .5; }
+.zn .spr { transform: scale(var(--zk)); }
+.zn .hit, .zb .hit { fill: transparent; }
+.zn .ring, .zb .ring { fill: rgba(255, 226, 138, 0); stroke: #ffe79a; stroke-width: 0; }
+.zn[data-zid], .zn[data-go], .zb.pick, .zb.go { cursor: pointer; }
+.zn:focus, .zb:focus { outline: none; }
+.zn:hover .spr, .zb:hover .art, .zn:focus-visible .spr, .zb:focus-visible .art { filter: brightness(1.09) drop-shadow(0 0 4px #ffe9a8); }
+.zn.on .ring, .zb.on .ring, .zn:focus-visible .ring, .zb:focus-visible .ring { fill: rgba(255, 226, 138, .5); stroke-width: 2.4; }
+.zn.on .rm, .zb.on .rm { fill: #ffe9b0; stroke-width: 1.8; }
+@media (prefers-reduced-motion: no-preference) {
+  .zn.on .spr { animation: hop .55s cubic-bezier(.3, 1.6, .5, 1); }
+  .zb.on .art { animation: hopb .55s cubic-bezier(.3, 1.6, .5, 1); }
+  @keyframes hop { 0% { transform: scale(var(--zk)) translateY(0); } 35% { transform: scale(var(--zk)) translateY(-13px); } 100% { transform: scale(var(--zk)) translateY(0); } }
+  @keyframes hopb { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-12px); } }
+}
+/* 액자 */
+.gmap-frame { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 90px 12px rgba(72, 52, 36, .3); }
+.gmap-frame::before, .gmap-frame::after { content: ""; position: absolute; border-radius: 3px; }
+.gmap-frame::before { inset: 5px; border: 1.5px solid #b1924f; }
+.gmap-frame::after { inset: 9px; border: 1px solid rgba(177, 146, 79, .55); }
+.gmap-frame i { position: absolute; width: 26px; height: 26px; border: 2px solid #b1924f; background: linear-gradient(135deg, rgba(244, 232, 201, .9) 50%, transparent 50%); }
+.gmap-frame i:nth-child(1) { left: 5px; top: 5px; border-right: 0; border-bottom: 0; background: none; }
+.gmap-frame i:nth-child(2) { right: 5px; top: 5px; border-left: 0; border-bottom: 0; background: none; }
+.gmap-frame i:nth-child(3) { left: 5px; bottom: 5px; border-right: 0; border-top: 0; background: none; }
+.gmap-frame i:nth-child(4) { right: 5px; bottom: 5px; border-left: 0; border-top: 0; background: none; }
+.gmap-frame i::after { content: ""; position: absolute; width: 12px; height: 12px; border: 2px solid #b1924f; }
+.gmap-frame i:nth-child(1)::after { left: 5px; top: 5px; } .gmap-frame i:nth-child(2)::after { right: 5px; top: 5px; }
+.gmap-frame i:nth-child(3)::after { left: 5px; bottom: 5px; } .gmap-frame i:nth-child(4)::after { right: 5px; bottom: 5px; }
+.gmap-ctl { right: 18px; top: 18px; } .gmap-crumb { left: 18px; top: 18px; }
+/* 구역도: 판 */
+.zmap { display: block; width: 100%; height: auto; margin: 0 auto; border-radius: var(--r); }
+.zmap .night { fill: #10131f; opacity: 0; }
+.zmap .deco { opacity: .8; }
+.zmap .t { font-family: var(--f-ui); font-size: 11px; text-anchor: middle; fill: #4c3b30; stroke: #f8efd6; stroke-width: 2.8px; stroke-linejoin: round; paint-order: stroke; }
+.zmap .zb.home .t { fill: #97231e; } .zmap .zb.dg .t { fill: #6d5313; }
+.zmap .zl { stroke-width: 4; } .zmap .zl.cs { stroke-width: 8.5; stroke: #fbf1d6 !important; stroke-dasharray: none !important; opacity: .92; }
+.zl.road, .zl.one { stroke: #a07a4e; } .zl.rough { stroke: #7a5a3c; stroke-dasharray: 2 7; } .zl.water { stroke: #3f86a8; stroke-dasharray: 11 7; } .zl.qing { stroke: #4b8a68; stroke-dasharray: .1 8; } .zl.secret { stroke: #b03a31; stroke-dasharray: 6 7; }
+.zlegend .zl { stroke-width: 3; }
+.zah { fill: #a07a4e; stroke: #fbf1d6; stroke-width: .8; }
+.zmap .zfr rect { fill: none; stroke: #b1924f; stroke-width: 1.6; } .zmap .zfr rect + rect { stroke-width: .8; opacity: .7; }
+.board-under .zl.cs, .board-night .zl.cs, .board-deep .zl.cs { opacity: .8; }
+/* 설명 칸의 그림 */
+.lmpic { display: block; width: min(100%, 230px); height: auto; margin: -4px auto 0; }
+.zcard-in { position: relative; }
+.zpic { float: right; width: 92px; max-height: 92px; object-fit: contain; margin: 0 26px 4px 10px; }
+@media (max-width: 860px) { .gmap-frame { box-shadow: inset 0 0 50px 6px rgba(72, 52, 36, .28); } .gmap-frame i { width: 18px; height: 18px; } .gmap-frame i::after { width: 7px; height: 7px; left: 4px; } .gmap-ctl { right: 13px; top: 13px; } .gmap-crumb { left: 13px; top: 13px; } }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gmap .dusk { opacity: .42; } :root:not([data-theme="light"]) .zmap .night { opacity: .36; }
+  :root:not([data-theme="light"]) .gmap #g-veil { fill: #14131a; fill-opacity: .55; stroke: #d9c79a; stroke-width: 3; } :root:not([data-theme="light"]) .gmap .prov { stroke: #e6d6b0; stroke-opacity: .4; }
+  :root:not([data-theme="light"]) .gmap .cn-outline { stroke: #e6d6b0; }
+}
+:root[data-theme="dark"] .gmap .dusk { opacity: .42; } :root[data-theme="dark"] .zmap .night { opacity: .36; }
+:root[data-theme="dark"] .gmap #g-veil { fill: #14131a; fill-opacity: .55; stroke: #d9c79a; stroke-width: 3; } :root[data-theme="dark"] .gmap .prov { stroke: #e6d6b0; stroke-opacity: .4; }
+:root[data-theme="dark"] .gmap .cn-outline { stroke: #e6d6b0; }
