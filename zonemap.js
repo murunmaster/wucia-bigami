@@ -52,8 +52,13 @@
     var y = yulOf(id); if (!y) return "";
     return '<p class="zyul" style="--jy:' + y.c + '"><b><a href="#map-y-' + y.id + '">지율 · ' + esc(y.n) + "</a></b> " + esc(y.r) + "</p>";
   }
+  /* 뿌리: 무엇이 깨어나 이 율이 되었는가 */
+  var YKIND = { "무인": "무인의 의념", "장수": "장수의 한", "신화": "옛 신화", "민담": "민담", "괴력난신": "괴력난신", "성현": "성현의 글", "왕조": "망한 왕조", "문파": "문파", "천마": "천마", "별": "북두의 별", "사람": "사람의 약조", "미상": "뿌리를 모른다" };
+  function yulRoot(y) {
+    return y.k ? '<p class="yk"><span class="ykind">' + esc(YKIND[y.k] || y.k) + "</span>" + esc(y.o || "") + "</p>" : "";
+  }
   function yulCard(y) {
-    return '<article class="ycard" style="--jy:' + y.c + '"><h4><a href="#map-y-' + y.id + '">' + esc(y.n) + '</a><span class="han">' + esc(y.h) + '</span></h4><p class="ys">' + esc(y.s) + '</p><p class="yb">' + esc(y.b) + '</p><p class="yr"><b>율</b> ' + esc(y.r) + "</p></article>";
+    return '<article class="ycard" style="--jy:' + y.c + '"><h4><a href="#map-y-' + y.id + '">' + esc(y.n) + '</a><span class="han">' + esc(y.h) + '</span></h4><p class="ys">' + esc(y.s) + "</p>" + yulRoot(y) + (y.l ? '<p class="yl">' + esc(y.l) + "</p>" : "") + '<p class="yb">' + esc(y.b) + '</p><p class="yr"><b>율</b> ' + esc(y.r) + "</p></article>";
   }
   function yulCards(m) {
     var l = yulsOfMap(m); if (!l.length) return "";
@@ -287,6 +292,8 @@
     yulMaps: function (id) { return ZD.maps.filter(function (m) { return m.zones.some(function (z) { return (z.jy || []).indexOf(id) >= 0; }); }); },
     moodOf: function (id) { var m = provMap(id); return m && m.mood || ""; },
     yulCard: yulCard,
+    yulRoot: yulRoot,
+    yulKinds: YKIND,
     layerFor: layerFor,
     card: card,
     show: function (host, kind, id) { bind(host); show(host, kind, id); }

@@ -436,6 +436,7 @@ function renderMap(full) {
     '<section class="zone-host" id="mzone" aria-live="polite" hidden></section>' + yulIndexHtml() + "</div>" +
     '<section class="dynbar" aria-label="왕조 연표"><div class="lbl">제왕연표 帝王年表 — 누르면 도읍이 지도에 표시됩니다</div><div class="dynrow" id="dynrow">' + dyn + "</div></section>";
 
+  bindYulKinds();
   var svg = $("#gmap");
   MAPST = { vb: HOME_VIEW(), svg: svg, sel: null, theme: null, dyn: null, anim: 0 };
   setVB(clampVB(fitAspect(HOME_VIEW())));
@@ -631,7 +632,7 @@ function mapSelect(full, first) {
       var yMaps = WXZ.yulMaps(YL.id);
       hiPlaces = MAPD.places.filter(function (q) { return yMaps.some(function (m) { return (m.places || []).indexOf(q.id) >= 0; }); }).map(function (q) { return q.id; });
       html = '<div class="lbl">지율 地律</div><h2>' + esc(YL.n) + '<span class="han">' + esc(YL.h) + '</span></h2><p class="meta">' + (yP ? '<a href="#map-p-' + yP.id + '">' + esc(yP.name) + "</a>" : "") + "</p>" +
-        '<div class="ybox" style="--jy:' + YL.c + '"><p class="ys">' + esc(YL.s) + '</p><p class="prose-s">' + esc(YL.b) + '</p><p class="yr"><b>율</b> ' + esc(YL.r) + "</p></div>" +
+        '<div class="ybox" style="--jy:' + YL.c + '"><p class="ys">' + esc(YL.s) + "</p>" + WXZ.yulRoot(YL) + (YL.l ? '<p class="yl">' + esc(YL.l) + "</p>" : "") + '<p class="prose-s">' + esc(YL.b) + '</p><p class="yr"><b>율</b> ' + esc(YL.r) + "</p></div>" +
         listBlock("이 율이 도는 곳", yMaps.map(function (m) {
           var href = m.region ? "#map-p-" + m.prov : (m.sects || []).length ? "#map-s-" + m.sects[0] : (m.places || []).length ? "#map-x-" + m.places[0] : "";
           var zs = m.zones.filter(function (z) { return (z.jy || []).indexOf(YL.id) >= 0; }), all = zs.length === m.zones.filter(function (z) { return !z.out; }).length;
@@ -721,11 +722,31 @@ function yulIndexHtml() {
   var names = { dongyeong: "동영", seoyeok: "서역", cheonchuk: "천축", haedong: "해동", bukhae: "북해" }, order = [], by = {};
   L.forEach(function (y) { if (!by[y.prov]) { by[y.prov] = []; order.push(y.prov); } by[y.prov].push(y); });
   return '<section class="yulbar" id="yulbar" aria-label="지율"><div class="lbl">지율 地律 — 땅마다 다른 이치</div>' +
-    '<p class="hint">하늘이 덮인 뒤로 땅마다 제 율이 섰다. 그 땅에 있는 동안은 그 율이 이치다. 성마다 서로 다르고, 한 성에도 여럿이 있다.</p><div class="yidx">' +
+    '<p class="hint">마도천하에 입마한 것은 사람만이 아니다. 고수가 깨달은 자리, 신이 싸운 자리, 장수가 죽은 벌판이 함께 깨어났다. 그 땅에 있는 동안은 그 율이 이치다.</p>' + yulKindsHtml(L) + '<div class="yidx">' +
     order.map(function (p) {
       var P = provOf(p), nm = P ? P.name : names[p] || p, href = P ? "#map-p-" + p : "#map-s-" + p;
-      return '<div class="ypr"><h3><a href="' + href + '">' + esc(nm) + "</a></h3><ul>" + by[p].map(function (y) { return '<li style="--jy:' + y.c + '"><a href="#map-y-' + y.id + '">' + esc(y.n) + '</a> <span class="hint">' + esc(y.s) + "</span></li>"; }).join("") + "</ul></div>";
+      return '<div class="ypr"><h3><a href="' + href + '">' + esc(nm) + "</a></h3><ul>" + by[p].map(function (y) { return '<li data-k="' + esc(y.k || "") + '" style="--jy:' + y.c + '"><a href="#map-y-' + y.id + '">' + esc(y.n) + '</a> <span class="hint">' + esc(y.s) + "</span></li>"; }).join("") + "</ul></div>";
     }).join("") + "</div></section>";
+}
+/* 뿌리로 골라 보기 */
+function yulKindsHtml(L) {
+  var K = window.WXZ && WXZ.yulKinds; if (!K) return "";
+  var n = {}; L.forEach(function (y) { n[y.k] = (n[y.k] || 0) + 1; });
+  return '<div class="ykinds" role="group" aria-label="뿌리로 골라 보기"><button type="button" class="chip on" data-yk="" aria-pressed="true">모두 ' + L.length + "</button>" +
+    Object.keys(K).filter(function (k) { return n[k]; }).map(function (k) { return '<button type="button" class="chip" data-yk="' + esc(k) + '" aria-pressed="false">' + esc(K[k]) + " " + n[k] + "</button>"; }).join("") + "</div>";
+}
+function bindYulKinds() {
+  var bar = $("#yulbar"); if (!bar) return;
+  bar.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("[data-yk]") : null; if (!b) return;
+    var k = b.dataset.yk;
+    [].forEach.call(bar.querySelectorAll("[data-yk]"), function (x) { var on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
+    [].forEach.call(bar.querySelectorAll(".ypr"), function (d) {
+      var any = 0;
+      [].forEach.call(d.querySelectorAll("li"), function (li) { var ok = !k || li.dataset.k === k; li.hidden = !ok; if (ok) any = 1; });
+      d.hidden = !any;
+    });
+  });
 }
 function mapOverview() {
   var groups = Object.keys(GROUP_TONE).map(function (g) { return '<li><span class="seal-dot tone-' + GROUP_TONE[g] + '"></span>' + esc(g) + "</li>"; }).join("");
@@ -746,7 +767,7 @@ function bindMapSearch() {
     GEO.provinces.forEach(function (p) { if ((p.name + p.han + p.cap + (p.modern || "")).indexOf(t) >= 0) hit.push('<a href="#map-p-' + p.id + '">' + esc(p.name) + '</a> <span class="hint">' + (p.outer ? "세외" : "성") + '</span>'); });
     MAPD.sects.forEach(function (s) { if ((s.name + s.where).indexOf(t) >= 0) hit.push(sectLink(s)); });
     MAPD.places.forEach(function (p) { if ((p.name + p.han + p.desc).indexOf(t) >= 0) hit.push(placeLink(p)); });
-    (window.WX_JIYUL || []).forEach(function (y) { if ((y.n + y.h + y.s + y.b).indexOf(t) >= 0) hit.push('<a href="#map-y-' + y.id + '">' + esc(y.n) + '</a> <span class="hint">지율</span>'); });
+    (window.WX_JIYUL || []).forEach(function (y) { if ((y.n + y.h + y.s + (y.o || "") + (y.l || "") + y.b).indexOf(t) >= 0) hit.push('<a href="#map-y-' + y.id + '">' + esc(y.n) + '</a> <span class="hint">지율</span>'); });
     res.innerHTML = hit.length ? listBlock("", hit.slice(0, 12)) : '<p class="hint">찾는 이름이 지도에 없어요.</p>';
   };
 }
@@ -1001,7 +1022,7 @@ function moveRulesHtml() {
     ["지역 사이", "객잔과 객잔은 대로, 나루와 나루는 수로(물길이 지나는 지역끼리), 산야와 산야는 험로로 이어진다. 관문이나 바닷길처럼 지역마다 따로 이웃 지역과 이어진 구역도 있다."],
     ["특별 지역", "문파 본산, 명승, 세외는 지역 지도의 입구 구역에서 들어간다. 순천부·남경·개봉부·서안부·성도부·항주는 성도 구역 자체가 입구다."],
     ["구역 효과", "구역마다 판정 수정, 은신 보정, 야영 제한 같은 효과가 있다. 들어가는 것만으로 생명력이 깎이는 구역은 없다. 본거지 구역에서는 그 문파 소속만 야영할 수 있다."],
-    ["지율(地律)", "땅마다 선 율이다. 지율이 있는 구역에 있는 동안 PC에게도 NPC에게도 똑같이 통하고, 그 구역을 벗어나면 풀린다. 이동과 길의 규칙은 지율로도 바뀌지 않는다. 구역 효과와 지율이 부딪치면 지율을 따른다. 한 구역에 지율이 둘이면 둘 다 통한다. PC들이 까닭을 찾아 풀면 그 땅의 율이 없어지거나 바뀐다."],
+    ["지율(地律)", "땅에 깃든 옛 뜻이 마도천하에 깨어나 선 율이다. 지율이 있는 구역에 있는 동안 PC에게도 NPC에게도 똑같이 통하고, 그 구역을 벗어나면 풀린다. 이동과 길의 규칙은 지율로도 바뀌지 않는다. 구역 효과와 지율이 부딪치면 지율을 따른다. 한 구역에 지율이 둘이면 둘 다 통한다. PC들이 그 땅의 본래 뜻을 찾아 이루어 주면 율이 없어지거나 바뀐다."],
     ["떠도는 세력", "본거지가 없는 세력은 구역 종류로 만난다. 녹림은 산야, 장강수로채는 장강 지역의 나루, 흑상 정기시는 성도, 상회와 표국은 객잔."]
   ].map(function (r) { return '<li class="l1"><b class="term">' + esc(r[0]) + "</b>" + esc(r[1]) + "</li>"; }).join("");
   return '<aside class="rule-box" id="move-rules"><div class="rbx-head"><span class="lbl">강호도 이동 규칙</span><a class="btn small" href="#map">강호도 열기</a></div>' +
