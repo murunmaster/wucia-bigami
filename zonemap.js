@@ -111,6 +111,8 @@
   function placeDark(id) { var m = mapForPlace(id) || pick("x", id), p = byId(MAPD.places, id); return m ? mapDark(m) : provDark(p && p.prov || ""); }
   function sectDark(id) { var m = mapForSect(id), s = byId(MAPD.sects, id); return m ? mapDark(m) : s && s.place ? placeDark(s.place) : provDark(s && s.prov || ""); }
   function face(k, dark) { return dark && ART["m-" + k] ? "m-" + k : k; }
+  /* 그림 주소. 파일 수에 한도가 있는 Claude 사이트는 작은 그림을 묶음(artpack.js) 하나에 담는다 */
+  function url(k) { var d = window.WX_ART_DATA; return d && d[k] ? "data:image/webp;base64," + d[k] : "art/" + k + ".webp"; }
   function kindOfArt(k) { return k.replace(/^m-/, "").charAt(0); }
 
   /* 푸는 길의 갈래 */
@@ -151,7 +153,7 @@
   function pic(k, x, y, w, cls) {
     var a = ART[k]; if (!a) return "";
     var c = kindOfArt(k), s = w / (c === "l" ? 366 : c === "t" ? 180 : 147);
-    return '<image class="' + (cls || "art") + '" href="art/' + k + '.webp" x="' + (x - a[2] * s).toFixed(1) + '" y="' + (y - a[3] * s).toFixed(1) + '" width="' + (a[0] * s).toFixed(1) + '" height="' + (a[1] * s).toFixed(1) + '"/>';
+    return '<image class="' + (cls || "art") + '" href="' + url(k) + '" x="' + (x - a[2] * s).toFixed(1) + '" y="' + (y - a[3] * s).toFixed(1) + '" width="' + (a[0] * s).toFixed(1) + '" height="' + (a[1] * s).toFixed(1) + '"/>';
   }
   function picH(k, w) { var a = ART[k]; return a ? a[3] * w / (kindOfArt(k) === "l" ? 366 : 147) : 0; }
   function textW(t, f) { var n = 0; String(t).split("").forEach(function (c) { n += /[\u1100-\uffff]/.test(c) ? .96 : c === " " ? .32 : .56; }); return n * f; }
@@ -323,7 +325,7 @@
     if (fs) btn = '<a class="btn small" href="#map-f-' + fs + '">전장도 · ' + esc(WX_FIELD.setOf(fs).n) + "</a>";
     if (z.go) { var v = z.go.split(":"); btn += '<a class="btn small" href="#map-' + v[0] + "-" + v[1] + '">' + (v[0] === "p" ? "그 지역으로" : "구역도 들어가기") + "</a>"; }
     var ak = face(artOf(z, m), zoneDark(m, z));
-    return '<div class="zcard-in">' + (ART[ak] ? '<img class="zpic" src="art/' + ak + '.webp" alt="" decoding="async">' : "") + '<div class="lbl">구역 · ' + esc(m.name) + '</div><h4>' + esc(z.n) + (z.h ? '<span class="han">' + esc(z.h) + "</span>" : "") + (z.t ? ' <span class="zchip' + (z.home ? " home" : "") + '">' + esc(z.t) + "</span>" : "") + (z.dg ? ' <span class="zchip dg">던전 · ' + esc(z.dg) + "</span>" : "") + "</h4>" +
+    return '<div class="zcard-in">' + (ART[ak] ? '<img class="zpic" src="' + url(ak) + '" alt="" decoding="async">' : "") + '<div class="lbl">구역 · ' + esc(m.name) + '</div><h4>' + esc(z.n) + (z.h ? '<span class="han">' + esc(z.h) + "</span>" : "") + (z.t ? ' <span class="zchip' + (z.home ? " home" : "") + '">' + esc(z.t) + "</span>" : "") + (z.dg ? ' <span class="zchip dg">던전 · ' + esc(z.dg) + "</span>" : "") + "</h4>" +
       (ds ? '<p class="zds">' + esc(ds) + "</p>" : "") + (z.e ? '<p class="zef"><b>효과</b> ' + esc(z.e) + "</p>" : "") + (z.jy || []).map(yulLine).join("") +
       (con.length ? '<p class="zcn"><b>이어진 곳</b> ' + con.join(" · ") + "</p>" : "") + gmNote(mapId, zid) + (btn ? '<div class="mlinks">' + btn + "</div>" : "") + "</div>";
   }
@@ -421,7 +423,7 @@
     provDark: provDark, placeDark: placeDark, sectDark: sectDark, freed: freed, bound: bound, yulState: yulState, yulGm: yulGm, yulWays: YWAY,
     world: function (d) { WORLD.yul = d || {}; }, worldOf: function () { return JSON.parse(JSON.stringify(WORLD.yul)); },
     view: function (v) { if (v != null) { WORLD.view = v; try { localStorage.setItem("wx-face", v); } catch (x) { } } return WORLD.view; },
-    img: function (k, cls) { return ART[k] ? '<img class="' + (cls || "lmpic") + '" src="art/' + k + '.webp" alt="" loading="lazy" decoding="async">' : ""; },
+    img: function (k, cls) { return ART[k] ? '<img class="' + (cls || "lmpic") + '" src="' + url(k) + '" alt="" loading="lazy" decoding="async">' : ""; },
     yul: yulOf,
     provMap: provMap,
     yulsOfProv: function (id) { var m = provMap(id); return m ? yulsOfMap(m) : []; },
