@@ -45,6 +45,8 @@
     });
     FXC[name] = out; return out;
   }
+  var OPTK = { heavy: { n: "무겁게", fx: "X ha-1 dm1" }, heavy2: { n: "더 무겁게", fx: "X ha-2 dm2" }, bet: { n: "생명력 1 걸기", fx: "X dm1", k: 1 }, bet2: { n: "생명력 2 걸기", fx: "X dm2", k: 2 }, burn: { n: "태우기", fx: "X ha1 dm1" }, burnall: { n: "모두 태우기", fx: "X ha1 burndm" }, exec: { n: "집행", fx: "X[ttraitor] dm1 ; A[ttraitor] untraitor" } };
+  function compileStr(t, id) { var m = /^([PXAFHEDTSVRZ])(?:\[([^\]]*)\])?\s*(.*?)$/.exec(t); if (!m) return null; var cl = { id: id, trig: m[1], conds: m[2] ? m[2].split(",") : [], effs: [], lim: null }; m[3].split(/\s+/).filter(Boolean).forEach(function (x) { cl.effs.push(parseEff(x)); }); return cl; }
   function parseEff(t) {
     var e = { raw: t, who: "", key: "", arg: "", v: 0, sub: "", dur: 0, uses: 0 };
     var w = /^(self|ally|allies|foe|foes|other|others|pair|pairfoes|declfoe|mobs|mobfoes|hurtme|allykiller|lowadj|adjs):/.exec(t); if (w) { e.who = w[1]; t = t.slice(w[0].length); }
@@ -63,6 +65,7 @@
     "redirect dodge reflect reflectadj absorb exp vuln vulnr mark hdme immob mvcap powcap powlt dispel splash splashall again passst traitor debt debtdm debtback curse burn noheal nohide hide unhide posthide keephide lurk seehidden " +
     "execute finish kill water zone immovable nostun endure nodeath lastround immune immunest thorns thornsd thornsmiss aura stunatk stunev lostok altsk setsk hdmulti forcereev bank nomvdebuff nopull ignoreg stpick twoatk " +
     "burst mk mkclr mkpop mkdm mkadj smkdm zmk zmkfoe seen hurttraitor starttraitor hurtmk smkhit starthide rage steal evmk startmk noburst predict predwide predall unyoka bloodpay bloodhit supmk allyhurtmk mvmk needmv zmkhurt zally  endmk geori seenall smset powhi mkuse smkv keepmk nomk mkplus extra hit crit tfum evbeat evtwice blur negc negall sanct yoka fury both drunk rainbow first endst stackdm selfpowcap setterr onev chillup graze noevb asatk ahd cover takeover survive powmin powmax powmono dashr1 noatkr1 startst faura cev sev splashev markha markea takest stdm hits retreat copy noselfst dmcap only nolos onebonus multibonus pushmk unbind offeq offsup suck echo lostpen stealor swear powup powdown feign borrow borroweq laterst advsk evdm assist unarm seehid approachhit guardmv killpay dropzone purge reflect2 premv2 drOnce markd noeqdr quick iaido openpow lastpow peek bloodadv regen barefoot keepdo antidote nopose redecl rheal nextlife sealed missmk bothstdm ").split(/\s+/);
+  IMPL = IMPL.concat("optsch opt cansoar soar postsoar soarmiss resoar skydelay drug drugplus front gang night allin freebet untraitor untraitorall nogap wrath cool give burndm retreat slip keeptr spreadtr".split(" "));
   var IMPLS = {}; IMPL.forEach(function (k) { if (k) IMPLS[k] = 1; });
   function fxGaps(name) {
     var o = compile(name), miss = {};
@@ -131,11 +134,21 @@
         var a = readAttack(m.r); a.cl = cl.filter(function (x) { return "XAF".indexOf(x.trig) >= 0; });
         a.cl.filter(function (x) { return x.trig === "X"; }).forEach(function (x) { x.effs.forEach(function (e) { applyStatic(a, e, f); }); });
         if (a.type || a.cl.some(function (x) { return x.trig === "A"; })) f.attacks.push(a);
+        cl.filter(function (x) { return x.trig === "T"; }).forEach(function (x) { f.supports.push({ n: m.r.n, sk: "—", cost: 1, rng: 1, cl: x, trig: "T" }); });
       } else if (m.r.t === "장비") {
         cl.filter(function (x) { return "HEDTSVRZ".indexOf(x.trig) >= 0; }).forEach(function (x) { f.supports.push({ n: m.r.n, sk: "—", cost: 0, rng: 1, cl: x, trig: x.trig }); });
       } else if (m.r.t === "보조") {
         cl.filter(function (x) { return "HEDTSVRZ".indexOf(x.trig) >= 0; }).forEach(function (x) { f.supports.push({ n: m.r.n, sk: m.r.sk || "—", cost: num(m.r.c, 0), rng: rangeOf(m.r.r), cl: x, trig: x.trig }); });
       }
+    });
+    /* 쓸 때 고르는 꼴: 절기가 그 문파 공격 전부에(optsch:문파:꼴), 또는 카드가 스스로(opt:꼴) */
+    var OS = { "남궁세가": "heavy", "금의위/동창": "exec", "하북팽가": "bet", "천축": "burn" }; f.passive.forEach(function (x) { x.effs.forEach(function (e) { if (e.key === "optsch") { var q = e.arg.split(":"); OS[q[0]] = q[1]; } }); });
+    f.attacks.slice().forEach(function (a) {
+      if (a.basic) return; var kind = "", ng = false;
+      a.cl.forEach(function (x) { if (x.trig === "X") x.effs.forEach(function (e) { if (e.key === "opt") kind = e.arg; if (e.key === "nogap") ng = true; }); });
+      kind = kind || OS[a.s] || ""; if (!OPTK[kind]) return;
+      var oc = []; OPTK[kind].fx.split(" ; ").forEach(function (t, i) { var k = compileStr(t, a.name + "#o" + i); if (k) oc.push(k); });
+      f.attacks.push(Object.assign({}, a, { opt: kind, nogap: ng, label: OPTK[kind].n, cl: a.cl.concat(oc) }));
     });
     /* 배경: WX_FX["배경:이름"] (보조처럼 쓰는 절은 코스트 0) */
     (c.bg || []).forEach(function (bn) {
@@ -149,8 +162,10 @@
     /* 상시 수치 */
     f.passive.forEach(function (x) { if (x.conds.length) return; x.effs.forEach(function (e) { if (e.key === "hp" && !e.who) f.extra += e.v; }); });
     f.flags = {};
-    f.passive.forEach(function (x) { if (x.conds.length || x.lim) return; x.effs.forEach(function (e) { if (!e.sub && !e.v) return; if (["immovable", "nostun", "nohigh", "nowater", "nocold", "noterr", "rr", "endure", "nodeath", "lastround", "stunatk", "stunev", "lostok", "seehidden", "lurk", "nomvdebuff", "nopull", "stpick", "drunk", "ignoreg", "hdmulti", "bank", "debtback", "powmin", "powmax", "powmono", "dashr1", "noatkr1", "startst", "noselfst", "dmcap", "first", "seehid", "unarm", "killpay", "lostpen", "quick", "iaido", "openpow", "lastpow", "peek", "bloodadv", "regen", "barefoot", "keepdo", "antidote", "nopose", "redecl", "nextlife"].indexOf(e.key) >= 0) f.flags[e.key] = e.arg || true; if (e.key === "immune") f.flags["im_" + e.arg] = true; }); });
+    f.passive.forEach(function (x) { if (x.conds.length || x.lim) return; x.effs.forEach(function (e) { if (!e.sub && !e.v) return; if (["immovable", "nostun", "nohigh", "nowater", "nocold", "noterr", "rr", "endure", "nodeath", "lastround", "stunatk", "stunev", "lostok", "seehidden", "lurk", "nomvdebuff", "nopull", "stpick", "drunk", "ignoreg", "hdmulti", "bank", "debtback", "powmin", "powmax", "powmono", "dashr1", "noatkr1", "startst", "noselfst", "dmcap", "first", "seehid", "unarm", "killpay", "lostpen", "quick", "iaido", "openpow", "lastpow", "peek", "bloodadv", "regen", "barefoot", "keepdo", "antidote", "nopose", "redecl", "nextlife", "cansoar", "resoar", "front", "gang", "give", "drugplus"].indexOf(e.key) >= 0) f.flags[e.key] = e.arg || true; if (e.key === "immune") f.flags["im_" + e.arg] = true; }); });
     if (f.flags.drunk) f.drunk = true;
+    if (c.school === "곤륜파") f.flags.cansoar = true;
+    if (c.school === "소림사") f.flags.front = true;
     f.unparsed = f.mgs.filter(function (m) { var g = fxGaps(m.r.n); return g.unk || g.none; }).map(function (m) { return m.r.n; });
     f.ougi = (window.WX_OG ? WX_OG.migrate(c.ougi, (c.group || "") + " " + (c.school || "")).list : (c.ougi || [])).filter(function (o) { return o && o.form; }).map(function (o, i) { return { i: i, name: o.name || "무명 오의", form: o.form, skill: o.skill, mods: o.mods || [] }; });
     if (f.grade === "졸개") { f.pool = 1; f.extra = 0; }
@@ -222,8 +237,17 @@
       list.forEach(function (f) { var ys = [2, 3, 1, 4, 0, 5]; while (k < 12) { var x = cols[Math.floor(k / 6)], y = ys[k % 6]; k++; if (!used[x + "," + y]) { used[x + "," + y] = 1; f.pos = { x: x, y: y }; break; } } });
     });
   };
-  B.at = function (x, y) { return this.f.filter(function (f) { return alive(f) && f.pos.x === x && f.pos.y === y; })[0] || null; };
-  B.foes = function (f) { return this.f.filter(function (g) { return alive(g) && g.side !== f.side; }); };
+  B.at = function (x, y) { return this.f.filter(function (f) { return alive(f) && !f.sky && f.pos.x === x && f.pos.y === y; })[0] || null; };
+  B.foes = function (f) { return this.f.filter(function (g) { return alive(g) && g.side !== f.side && g.sky !== 1; }); };
+  /* 곤륜 등운: sky 1 = 떠 있다(아무도 고를 수 없다), 2 = 이번 이동 단계에 내려온다 */
+  B.soar = function (f, force) { if (!alive(f) || f.sky || hasBuff(f, "immob") || f.st["빙결"] || (f.R.dive && !force && !f.flags.resoar)) return false; f.sky = 1; f.hidden = 0; this.say(f.name + " — 솟구친다", "og"); return true; };
+  /* 악가 돌격: 이동의 마지막 2칸을 곧게 대상 쪽으로 달려왔다 */
+  B.chargeAt = function (pos, fp, r0, steps) {
+    if (!r0 || (pos.x !== fp.x && pos.y !== fp.y)) return false;
+    var dx = Math.sign(pos.x - fp.x), dy = Math.sign(pos.y - fp.y), a = (pos.x + 2 * dx) + "," + (pos.y + 2 * dy), b = (pos.x + dx) + "," + (pos.y + dy);
+    return r0[a] != null && r0[b] != null && r0[a] + 2 <= steps + 0.01;
+  };
+  B.charge = function (me, g) { if (!g || !g.pos) return false; if ((me.R.premv || 0) >= 2 && (me.pos.x === g.pos.x || me.pos.y === g.pos.y)) return true; return this.chargeAt(me.pos, g.pos, me.R.reach0, me.R.steps0 || 0); };
   B.friends = function (f) { return this.f.filter(function (g) { return alive(g) && g.side === f.side; }); };
   B.adjAllies = function (f) { return this.friends(f).filter(function (g) { return g !== f && near(g.pos, f.pos); }); };
   B.adjFoes = function (f) { return this.foes(f).filter(function (g) { return near(g.pos, f.pos); }); };
@@ -305,8 +329,8 @@
     if (c === "rested") return !me.last.atk;
     if (c === "drunk") return !!me.drunk;
     if (c === "yoka") return !!me.yoka || hasBuff(me, "yoka");
-    if (c === "fury") return hasBuff(me, "fury");
-    if (c === "calm") return !hasBuff(me, "fury") || hasBuff(me, "both");
+    if (c === "fury") return hasBuff(me, "fury") || !!me.wrath;
+    if (c === "calm") return !(hasBuff(me, "fury") || me.wrath) || hasBuff(me, "both");
     if (c === "both") return hasBuff(me, "both");
     if (c === "tnotacted") return !!foe && !F.R.acted;
     if (c === "tatkd") return !!foe && !!F.R.atk;
@@ -383,6 +407,25 @@
     if (c === "tarmed") return !!foe && F.attacks.some(function (q) { return !q.basic && A.fieldOf(bestSkill(F, q.sk)) === "병기"; });
     if (c === "unarmed") return !!me.unarmed;
     if (c === "premv2") return (me.R.premv || 0) >= 2;
+    if (c === "mystat2") return Object.keys(me.st).length >= 2;
+    if (c === "allyacted" || c === "allyacted2") return this.friends(me).filter(function (g) { return g !== me && g.R.acted; }).length >= (c === "allyacted" ? 1 : 2);
+    if (c === "opt") return !!atk && !!atk.opt;
+    if (c === "opthit") return !!me.R.opthit;
+    if (c === "lastopt") return !!me.last.opt;
+    if (c === "lastmiss") return !!me.last.miss;
+    if (c === "lostbet") return !!me.R.lostbet || !!me.last.lostbet;
+    if (c === "dive") return !!me.R.dive;
+    if (c === "charge") return !!foe && this.charge(me, F);
+    if (c === "charged") return this.foes(me).some(function (g) { return self.charge(me, g); });
+    if (c === "away") return !!foe && !!me.R.prevPos && !!me.R.moved && dist(P, fp) > dist(me.R.prevPos, fp);
+    if (c === "free") return !me.B.pin;
+    if (c === "front") return !!me.R.frontNow;
+    if (c === "took") return !!foe && (!!(me.R.front && me.R.front[F.id]) || !!(me.last.front && me.last.front[F.id]));
+    if (c === "tookany") return !!(me.R.front && Object.keys(me.R.front).length) || !!(me.last.front && Object.keys(me.last.front).length);
+    if (c === "drug") return !!me.drug && me.drug >= this.round;
+    if (c === "traitors2") return this.foes(me).filter(function (g) { return g.traitor; }).length >= 2;
+    if (c === "tadjtraitor") return !!foe && this.foes(me).some(function (g) { return g !== F && g.traitor && near(g.pos, fp); });
+    if (c === "turned") return !!me.R.turned;
     if (c === "tkilledally") return !!foe && this.f.some(function (h) { return h.side === me.side && h.out && h.killedBy === F.id; });
     return false; /* 모르는 조건은 거짓 */
   };
@@ -397,6 +440,7 @@
     var sum = 0, self = this, usedCl = [];
     function eff(e, owner, cl, foeCtx) {
       if (key === "dm" && e.key === "evdm") { if (foeCtx && owner.B.evN) sum += Math.min(2, owner.B.evN[foeCtx.id] || 0); return; }
+      if (key === "dm" && e.key === "burndm") { sum += Math.min(2, Object.keys(owner.st).length); return; }
       if (e.key === "smkv") { var q3 = e.arg.split(":"); if (q3[0] === key) sum += Math.min(Number(q3[2] || 3), owner.mk[q3[1]] || 0); return; }
       if (key === "dm" && e.key === "smkdm") { var q2 = e.arg.split(":"); sum += Math.min(Number(q2[1] || 3), owner.mk[q2[0]] || 0); return; }
       if (key === "dm" && e.key === "mkdm") { var q = e.arg.split(":"); if (foeCtx && foeCtx.mk) sum += Math.min(Number(q[1] || 3), foeCtx.mk[q[0]] || 0); return; }
@@ -404,6 +448,10 @@
       if (e.who && e.who !== "self") return;
       if (e.sub && !self.cond(e.sub, owner, foeCtx, atk)) return;
       sum += e.v; if (cl && cl.lim) usedCl.push([owner, cl]);
+    }
+    if (key === "dm" && atk && !this._noP) {
+      if (f.wrath && /접근전|사격전/.test(atk.type) && this.limOk(f, { id: f.id + "wr", lim: { t: "r", n: 1 } })) { sum += 1; if (commit) this.limUse(f, { id: f.id + "wr", lim: { t: "r", n: 1 } }); }
+      if (f.allin === this.round && !atk.basic) sum += Math.min(4, Math.max(0, hpLeft(f) - 1));
     }
     if (!(hasBuff(f, "noequip")) && !this._noP) f.passive.forEach(function (cl) { if (!self.clOk(f, cl, foe, atk)) return; cl.effs.forEach(function (e) { eff(e, f, cl, foe); }); });
     /* 오라: 인접한 아군의 P aura:키 */
@@ -480,7 +528,7 @@
 
   /* ── 버프·상태이상 ── */
   var POS_KEYS = { powhi: 1, predall: 1, rage: 1, ha: 1, ea: 1, dm: 1, dr: 1, hd: 1, cl: 1, mv: 1, all: 1, r: 1, immovable: 1, immunest: 1, nostun: 1, sanct: 1, blur: 1, negc: 1, negall: 1, yoka: 1, fury: 1, both: 1, graze: 1, lostok: 1, twoatk: 1, nomvdebuff: 1, first: 1 };
-  var BUFF_KEYS = "markd markha markea advsk drOnce ha ea ed hd dm dr r cl mv all cure fum cost exp vuln vulnr mark hdme immob mvcap noatk nosup noougi noequip noatkfld noatkme taunt sanct blur negc negall immunest immovable nostun lostok yoka fury both graze noevb nomvdebuff first endst nohide noheal powcap drunk twoatk curse keepmk rage nowater predall powhi sealed".split(" ");
+  var BUFF_KEYS = "markd markha markea advsk drOnce ha ea ed hd dm dr r cl mv all cure fum cost exp vuln vulnr mark hdme immob mvcap noatk nosup noougi noequip noatkfld noatkme taunt sanct blur negc negall immunest immovable nostun lostok yoka fury both graze noevb nomvdebuff first endst nohide noheal powcap drunk twoatk freebet curse keepmk rage nowater predall powhi sealed".split(" ");
   var BUFFS = {}; BUFF_KEYS.forEach(function (k) { BUFFS[k] = 1; });
   var DEFER = { ha: 1, ea: 1, ed: 1, hd: 1, dm: 1, dr: 1, cl: 1, mv: 1, all: 1 }; /* 수치 버프의 @조건은 쓸 때 따진다 */
   B.addBuff = function (t, e, owner, dflt) {
@@ -701,6 +749,16 @@
       case "mkpop": var pp = e.arg.split(":"), pn = t.mk[pp[0]] || 0; if (pn) { delete t.mk[pp[0]]; this.say(t.name + " — " + pp[0] + " " + pn + "송이를 떨군다", "og"); this.hurt(t, pp[1] === "c" ? "접근전" : "사격전", pn, owner); } return;
       case "traitor": if (!t.traitor) { t.traitor = true; this.say(t.name + " — 역적이 된다", "hit"); } return;
       case "debt": t.debt += e.v || 1; return;
+      case "spreadtr": var stq = this.f.filter(function (g) { return alive(g) && g !== t && g.side !== owner.side && !g.traitor && near(g.pos, t.pos); })[0]; if (stq) { stq.traitor = true; this.say(stq.name + " — 연좌되어 역적이 된다", "hit"); } return;
+      case "untraitor": if (ctx && ctx.atk && ctx.atk.cl.some(function (c) { return c.effs.some(function (x) { return x.key === "keeptr"; }); })) return; if (t.traitor) { t.traitor = false; this.say(t.name + " — 죄가 집행되어 역적이 풀린다", "dim"); } return;
+      case "untraitorall": this.foes(owner).forEach(function (g) { g.traitor = false; }); return;
+      case "soar": this.soar(t, e.arg === "force"); if (e.v >= 2) t.skydelay = true; return;
+      case "drug": t.drug = this.round + 1; this.say(t.name + " — 제 팔에 약을 놓는다", "og"); return;
+      case "wrath": t.wrath = true; t.wrathHits = 0; t.R.turned = true; this.say(t.name + " — 분노존이 된다", "og"); return;
+      case "cool": if (!t.wrath) return; var wh = Math.min(2, t.wrathHits || 0); t.wrath = false; t.R.turned = true; this.say(t.name + " — 분노존을 거둔다", "og"); for (var wi = 0; wi < wh; wi++) { if (FIELDS.some(function (x) { return t.lost[x]; })) this.heal(t, 1); else this.cleanse(t); } return;
+      case "allin": t.allin = this.round; this.say(t.name + " — 남은 목숨을 모두 건다", "og"); return;
+      case "slip": this.stepAway(t, e.v || 1); return;
+      case "night": var nx = this.foes(owner).map(function (g) { return g.pos.x; }), na = nx.length ? nx.reduce(function (q, w) { return q + w; }, 0) / nx.length : 5; this.night = { side: owner.side, n: 1, left: na < 2.5, by: owner }; this.say("해가 진다. 판 끝 한 줄이 밤이 된다", "og"); return;
       case "burn": t.burn = this.round + 1; return;
       case "hide": if (hasBuff(t, "nohide")) return; if (!this.adjFoes(t).length || e.who) { t.hidden = 2; this.say(t.name + " 은신", "dim"); } return;
       case "unhide": if (t.hidden) { t.hidden = 0; this.say(t.name + " 은신이 풀린다", "dim"); } return;
@@ -892,7 +950,7 @@
   /* ── 공격 ── */
   B.canTarget = function (f, g, a) {
     var self = this;
-    if (!alive(g) || g.gone) return false;
+    if (!alive(g) || g.gone || g.sky === 1) return false;
     if (a && a._until && a._until < this.round) return false;
     if (a && a.only && !a.only.every(function (c) { return self.cond(c, f, g, a); })) return false;
     if (hasBuff(g, "sanct")) return false;
@@ -925,7 +983,7 @@
     if (main && inR.indexOf(main) < 0) main = null;
     main = main || inR.slice().sort(function (x, y) { return hpLeft(x) - hpLeft(y); })[0];
     if (!main) return [];
-    var all = this.f.filter(function (g) { return alive(g) && g !== f; });
+    var all = this.f.filter(function (g) { return alive(g) && g !== f && g.sky !== 1; });
     switch (a.area) {
       case "one": return [main];
       case "upto": return [main].concat(inR.filter(function (g) { return g !== main; })).slice(0, a.k || 2);
@@ -1014,6 +1072,14 @@
     return out;
   };
   B.attack = async function (f, a, main, hsup, queue, depth) {
+    if (a.opt && !a._sub) this.say(f.name + " — " + a.name + ": " + a.label, "og");
+    await this.attack0(f, a, main, hsup, queue, depth);
+    if (a._sub || !alive(f)) return;
+    if (a.opt) f.R.opt = true;
+    if (a.opt === "burn") this.cleanse(f); else if (a.opt === "burnall") this.cleanse(f, true);
+    if (this.hasEff((a.cl || []).filter(function (c) { return c.trig === "X"; }), "postsoar") && !f.ctrl) this.soar(f);
+  };
+  B.attack0 = async function (f, a, main, hsup, queue, depth) {
     depth = depth || 0;
     var self = this, extraCl = [];
     if (!a._sub) {
@@ -1023,7 +1089,7 @@
         for (var hi = 0; hi < hN && alive(f) && !f.stun; hi++) {
           var tg0 = main && alive(main) && this.canTarget(f, main, a) && this.inReach(f, a, main) ? main : this.foes(f).filter(function (g) { return self.canTarget(f, g, a) && self.inReach(f, a, g); }).sort(function (x, y) { return hpLeft(x) - hpLeft(y); })[0];
           if (!tg0) break;
-          await this.attack(f, Object.assign({}, a, { _sub: true, _multi: shared, cost: hi ? 0 : a.cost }), tg0, hi ? [] : hsup, queue, depth);
+          await this.attack0(f, Object.assign({}, a, { _sub: true, _multi: shared, cost: hi ? 0 : a.cost }), tg0, hi ? [] : hsup, queue, depth);
           main = tg0;
         }
         return;
@@ -1068,7 +1134,7 @@
         var dodge1 = this.hasEff([s.cl], "dodge") && this.clauseEffs([s.cl], "dodge")[0].v === 1 && this.clauseEffs([s.cl], "dodge")[0].raw === "dodge1";
         if (dodge1 && a.r > 1) continue;
         if (this.hasEff([s.cl], "redirect")) { var other = this.f.filter(function (h) { return alive(h) && h !== g && h !== f && near(h.pos, g.pos) && h.side === f.side; })[0]; if (!other) continue; if (this.useSupport(g, s, "대상 바꾸기")) { this.say(g.name + " — 공격을 " + other.name + "에게 돌린다", "og"); tgts[i] = g = other; } break; }
-        if (this.useSupport(g, s, "명중 전")) { if (this.hasEff([s.cl], "dodge")) { this.say(g.name + " — 공격을 흘린다", "og"); skip = true; var drest = s.cl.effs.filter(function (e) { return e.key !== "dodge"; }); if (drest.length) this.applyClause({ effs: drest }, g, f, { atk: a, evade: false, dflt: 2 }); } else g._preHd = (g._preHd || 0) + this.clauseEffs([s.cl], "hd").reduce(function (n, e) { return n + e.v; }, 0); }
+        if (this.useSupport(g, s, "명중 전")) { if (this.hasEff([s.cl], "soarmiss")) g.R.soarmiss = 1; if (this.hasEff([s.cl], "dodge")) { this.say(g.name + " — 공격을 흘린다", "og"); skip = true; var drest = s.cl.effs.filter(function (e) { return e.key !== "dodge"; }); if (drest.length) this.applyClause({ effs: drest }, g, f, { atk: a, evade: false, dflt: 2 }); } else g._preHd = (g._preHd || 0) + this.clauseEffs([s.cl], "hd").reduce(function (n, e) { return n + e.v; }, 0); }
       }
       if (!skip) live.push(g);
     }
@@ -1119,6 +1185,7 @@
       if (this.hasEff(a.cl, "stackdm")) { var stk = (f.B.stack = f.B.stack || {}), sk0 = a.name + "|" + t.id; dmg += Math.min(2, stk[sk0] || 0); stk[sk0] = (stk[sk0] || 0) + 1; }
       if (this.hasEff(a.cl, "sixv") && d6() === 1) dmg += 1;
       if (a.type === "집단전") dmg = 1;
+      if (t.R.frontNow === f.id) dmg = Math.max(1, dmg - 1);
       if (a.type === "") dmg = 0;
       f.R.hitOn = f.R.hitOn || {}; f.R.hitOn[t.id] = 1; f.B.hitN = f.B.hitN || {}; f.B.hitN[t.id] = (f.B.hitN[t.id] || 0) + 1; f.B.hitRounds = f.B.hitRounds || {}; (f.B.hitRounds[t.id] = f.B.hitRounds[t.id] || []).push(this.round); t.B.lastHitAtk = a;
       var guard = null;
@@ -1170,6 +1237,9 @@
   };
   B.evade = function (t, f, a, sk, h, extraCl) {
     var self = this, esk = sk, adv = 0, flat = 0;
+    t.R.frontNow = null;
+    if (t.flags.front && !t.stun && /접근전|사격전/.test(a.type) && this.takeFront(t, f, a, extraCl, sk)) { t.R.front = t.R.front || {}; t.R.front[f.id] = 1; t.R.frontNow = f.id; this.say(t.name + " — 피하지 않고 정면으로 받는다", "og"); return false; }
+    if (t.wrath && !hasBuff(t, "both")) adv -= 1;
     var xEv = this.clauseEffs(a.cl.filter(function (c) { return c.trig === "X"; }), "evsk")[0]; if (xEv) esk = xEv.arg;
     if (this.hasEff(a.cl, "evbest")) esk = (t.c.skills || []).slice().sort(function (x, y) { return tnOf(t, x) - tnOf(t, y); })[0] || esk;
     var esup = [];
@@ -1230,8 +1300,22 @@
       if (self.useSupport(t, s, "회피 성공 뒤")) self.applyClause(s.cl, t, f, { atk: a, sk: s.sk, dfltWho: "self", evade: self.hasEff(cls, "noev") ? false : true });
     });
   };
+  /* 소림 정면: 맞아도 1점으로 막을 수 있고, 아직 이 적의 수를 받아 두지 않았으면 받는다 */
+  B.takeFront = function (t, f, a, extraCl, sk) {
+    var d = Math.max(1, a.dmg + this.mod(f, "dm", t, a, extraCl) - 1), hp = hpLeft(t), had = this.cond("took", t, f, null), pe = ph(tnOf(t, sk), -this.mod(f, "ed", t, a, extraCl), t.pow || 3);
+    if (d > 1 || hp < 3) return false;
+    return (!had && hp >= 4) || pe < 0.35;
+  };
   B.onMiss = function (f, a, t, queue, hitFailed) {
     var self = this;
+    f.R.miss = true;
+    if (a.opt && !f.R.optDone) {
+      f.R.optDone = true; var ok0 = OPTK[a.opt];
+      if (/^heavy/.test(a.opt) && !a.nogap) f.buffs.push({ key: "ea", v: -1, left: 2, uses: 1 });
+      if (ok0.k) { var fb = f.buffs.filter(function (b) { return b.key === "freebet"; })[0]; if (fb) { f.buffs = f.buffs.filter(function (b) { return b !== fb; }); } else { f.R.lostbet = true; this.say(f.name + " — 건 생명력 " + ok0.k + "점을 잃는다", "hit"); this.hurt(f, "사격전", ok0.k, null, { noreduce: true }); } }
+    }
+    if (f.allin === this.round && !a.basic) { f.allin = 0; var al0 = Math.min(4, hpLeft(f) - 1); if (al0 > 0) { this.say(f.name + " — 건 목숨을 잃는다", "hit"); this.hurt(f, "사격전", al0, null, { noreduce: true }); } }
+    if (t.R.soarmiss) { t.R.soarmiss = 0; if (t.R.acted) this.soar(t, true); }
     f.B.missOn = f.B.missOn || {}; f.B.missOn[t.id] = 1;
     if (!hitFailed) {
       var gz = f.buffs.filter(function (b) { return b.key === "graze" && (!b.sub || self.cond(b.sub, f, t, a)); })[0];
@@ -1249,6 +1333,10 @@
   };
   B.onHit = function (f, a, t, extraCl, queue, depth) {
     var self = this;
+    if (a.opt) f.R.opthit = true;
+    if (f.wrath) f.wrathHits = (f.wrathHits || 0) + 1;
+    t.R.hitters = t.R.hitters || {}; t.R.hitters[f.id] = 1;
+    if (f.drug && f.drug >= this.round && !f.R.rallied && this.cond("hurtby", f, t, a)) { f.R.rallied = true; queue.push(function () { self.say(f.name + " — 되찾는다", "ok"); self.heal(f, f.flags.drugplus ? 2 : 1); }); }
     var riders = a.cl.filter(function (cl) { return cl.trig === "A" && self.clOk(f, cl, t, a); });
     f.passive.forEach(function (cl) { if (self.clOk(f, cl, t, a) && cl.effs.some(function (e) { return e.key === "hit"; })) riders.push({ id: cl.id, lim: cl.lim, effs: cl.effs.filter(function (e) { return e.key === "hit"; }).map(function (e) { return parseEff(e.arg); }), conds: [] , src: cl}); });
     extraCl.forEach(function (cl) { var hs = cl.effs.filter(function (e) { return e.key === "hit"; }); if (hs.length) riders.push({ id: cl.id + "h", effs: hs.map(function (e) { return parseEff(e.arg); }), conds: [] }); });
@@ -1310,16 +1398,23 @@
       if (a._until && a._until < self.round) return;
       if (a.uses && (f.B.names[a.name] || 0) >= a.uses) return;
       if (a.needmv && (f.R.moved || 0) < a.needmv) return;
+      var ok1 = a.opt ? OPTK[a.opt] : null;
+      if (ok1 && ok1.k && hpLeft(f) <= ok1.k + 1) return;
+      if (a.opt && /^burn/.test(a.opt) && !Object.keys(f.st).length) return;
       if (f.buffs.some(function (b) { return b.key === "noatkfld" && A.fieldOf(bestSkill(f, a.sk)) === b.arg; })) return;
       var sk = bestSkill(f, a.sk), tn = tnOf(f, sk); if (tn >= 99) return;
       foes.forEach(function (g) {
         if (!self.canTarget(f, g, a)) return;
         var need = Math.max(0, dist(P0, g.pos) - self.rangeOfAtk(f, a)), steps = pow + self.mod(f, "mv");
-        if (need > steps + 0.5) return;
+        if (!f.sky && need > steps + 0.5) return;
+        if (a.opt === "exec" && !g.traitor) return;
         var gtn = tnOf(g, sk), pe = gtn >= 99 ? 0 : ph(gtn, -self.mod(f, "ed", g, a), g.pow || 3);
         var n = a.area === "one" ? 1 : 1.4;
         var dm = (a.type === "집단전" ? 0.8 : a.type === "" ? 0.6 : a.dmg) + self.mod(f, "dm", g, a);
-        var v = ph(tn, self.mod(f, "ha", g, a), pow) * (1 - pe) * dm * n;
+        var p1 = ph(tn, self.mod(f, "ha", g, a), pow) * (1 - pe), v = p1 * Math.min(dm, hpLeft(g) + 0.5) * n;
+        if (ok1 && ok1.k && !hasBuff(f, "freebet")) v -= (1 - p1) * ok1.k * (hpLeft(f) <= 3 ? 0.9 : 0.45);
+        if (ok1 && /^heavy/.test(a.opt) && !a.nogap) v -= (1 - p1) * 0.12;
+        if (a.opt === "exec") v -= 0.1;
         if (hpLeft(g) <= dm) v *= 1.4;
         v -= cost * 0.02;
         if (!best || v > best.v) best = { a: a, g: g, v: v };
@@ -1336,6 +1431,7 @@
       if (v > bestV + 0.01) { bestV = v; bestP = p; }
     }
     if (Math.random() < 0.25) bestP = Math.max(1, Math.min(cap, bestP + (Math.random() < 0.5 ? -1 : 1)));
+    if (f.drug && f.drug === this.round) bestP = Math.max(bestP, 4);
     if (f.flags.powmin) bestP = Math.max(bestP, Number(f.flags.powmin) || 3);
     if (f.flags.powmax) bestP = Math.min(bestP, Number(f.flags.powmax) || 4);
     if (f.flags.powmono && f.lastPow) bestP = Math.max(bestP, f.lastPow);
@@ -1351,6 +1447,7 @@
   };
   B.reachable = function (f, steps, jump) {
     if (steps == null) steps = this.moveSteps(f);
+    if (f.sky) { var sk = [], sx, sy; for (sy = 0; sy < N; sy++) for (sx = 0; sx < N; sx++) if (!(this.grid && WX_TAC.BLOCK[this.grid[sy][sx]]) && !this.at(sx, sy)) sk.push({ x: sx, y: sy, d: 0 }); return sk; }
     var self = this, nw = !!this.flag(f, "nowater");
     var r = WX_TAC[jump ? "reachPass" : "reach"](this.grid, f.pos, steps, {
       nowater: nw, occ: function (x, y) { var o = self.at(x, y); return !!o && o !== f; },
@@ -1366,11 +1463,14 @@
     var g = plan ? plan.g : foes.slice().sort(function (a, b) { return dist(f.pos, a.pos) - dist(f.pos, b.pos); })[0];
     var r = plan ? this.rangeOfAtk(f, plan.a) : 1;
     var run = f.passive.some(function (cl) { return cl.effs.some(function (e) { return e.key === "mvmk"; }); }), P0 = f.pos;
+    var wants = {}; f.passive.concat(plan ? plan.a.cl : []).concat(f.supports.map(function (s) { return s.cl; })).forEach(function (cl) { cl.conds.forEach(function (q) { if (/^charge/.test(q)) wants.ch = 1; if (q === "away") wants.aw = 1; }); });
+    if (f.attacks.some(function (a) { return a.cl.some(function (cl) { return cl.conds.indexOf("charge") >= 0; }); })) wants.ch = 1;
+    var rm = {}; cells.forEach(function (c) { rm[c.x + "," + c.y] = c.d; }); var st0 = this.moveSteps(f);
     cells.sort(function (c1, c2) {
       function sc(c) {
         var d = dist(c, g.pos), ok = d <= r ? 0 : 10 + d;
         var threat = foes.filter(function (h) { return dist(c, h.pos) <= 1; }).length * (r > 1 ? 0.6 : 0);
-        return ok + threat + c.d * 0.05 - (r > 1 ? d * 0.1 : 0) - (plan && (plan.a.line || plan.a.aline) && inLine(c, g.pos) ? 0.5 : 0) - (run && cheb(c, P0) >= 3 ? 0.8 : 0);
+        return ok + threat + c.d * 0.05 - (r > 1 ? d * 0.1 : 0) - (plan && (plan.a.line || plan.a.aline) && inLine(c, g.pos) ? 0.5 : 0) - (run && cheb(c, P0) >= 3 ? 0.8 : 0) - (wants.ch && self.chargeAt(c, g.pos, rm, st0) ? 1.2 : 0) - (wants.aw && dist(c, g.pos) > dist(P0, g.pos) ? 1.2 : 0);
       }
       return sc(c1) - sc(c2);
     });
@@ -1398,6 +1498,13 @@
           if (e.key === "heal" || e.key === "mend") return self.friends(f).some(function (g) { return dist(g.pos, f.pos) <= Math.max(rng, 0) && FIELDS.some(function (x) { return g.lost[x]; }); });
           if (e.key === "cleanse" || e.key === "cleanseall") return self.friends(f).some(function (g) { return dist(g.pos, f.pos) <= Math.max(rng, 0) && Object.keys(g.st).length; });
           if (e.key === "hide") return !self.adjFoes(f).length && phase === "post";
+          if (e.key === "soar") return phase === "post" && (e.arg === "force" || !f.R.dive || !!f.flags.resoar);
+          if (e.key === "slip") return phase === "post" && self.adjFoes(f).length > 0;
+          if (e.key === "drug") return phase === "pre" && FIELDS.some(function (x) { return f.lost[x]; }) && self.foes(f).some(function (g) { return self.cond("hurtby", f, g, null); });
+          if (e.key === "wrath") return phase === "pre" && !f.wrath && hpLeft(f) >= 4;
+          if (e.key === "cool") return !!f.wrath && ((f.wrathHits >= 2 && phase === "post") || hpLeft(f) <= 3) && f.wrathHits > 0;
+          if (e.key === "allin") return phase === "pre" && self.round >= 2 && hpLeft(f) >= 3 && self.foes(f).some(function (g) { return hpLeft(g) >= 3 && hpLeft(g) <= 3 + Math.min(4, hpLeft(f) - 1); });
+          if (e.key === "night") return phase === "pre" && !self.night;
           if (e.key === "move" || e.key === "twoatk") return false;
           if (effs.some(function (x) { return x.key === "pay"; }) && hpLeft(f) <= 4) return false;
           if (e.key === "mk" && effs.some(function (x) { return x.key === "mkclr" && (x.who === "self" || !x.who) && (f.mk[x.arg] || 0) > 0; })) return false;
@@ -1414,7 +1521,7 @@
           if (e.who === "mobfoes" || e.who === "pairfoes") return true;
           return POS_KEYS[e.key] && e.v > 0 && !f.buffs.some(function (b) { return b.key === e.key && b.src === f.id && b.clid === s.cl.id; });
         });
-        if (!useful || (phase === "pre" && effs.some(function (e) { return e.key === "hide"; }))) return;
+        if (!useful || (phase === "pre" && effs.some(function (e) { return e.key === "hide" || e.key === "soar" || e.key === "slip"; }))) return;
       }
       if (f.R.usedT && f.R.usedT[s.cl.id]) return;
       if (tnOf(f, bestSkill(f, s.sk)) > 9 && s.sk !== "—") return;
@@ -1427,6 +1534,22 @@
     });
   };
   B.aiTurn = async function (f, queue) {
+    if (f.sky === 1) { f.sky = 2; this.land(f); }
+    await this.aiTurn0(f, queue);
+    if (!alive(f) || f.ctrl) return;
+    if (f.flags.cansoar && !f.R.atk && !f.R.dive && !f.sky) this.soar(f);
+    if (f.flags.give) this.give(f);
+  };
+  B.land = function (f) { var to = this.aiMove(f); f.sky = 0; f.skydelay = false; if (to) f.pos = { x: to.x, y: to.y }; f.R.dive = true; f.R.moved = Math.max(2, f.R.moved || 0); this.say(f.name + " — 내리꽂는다", "og"); };
+  /* 무림맹: 남긴 코스트를 곁의 아군에게 건넨다 */
+  B.give = function (f) {
+    var left = Math.min(2, this.budget(f)); if (left <= 0) return;
+    var al = this.friends(f).filter(function (g) { return g !== f && g.grade !== "졸개" && dist(g.pos, f.pos) <= 2; }).sort(function (a, b) { return (a.R.acted ? 1 : 0) - (b.R.acted ? 1 : 0); })[0]; if (!al) return;
+    f.spent += left; if (al.R.acted) al.bankNext = (al.bankNext || 0) + left; else al.spent -= left;
+    if (lvi(f) >= 4) al.buffs.push({ key: "ha", v: 1, left: 2, uses: 1 });
+    this.say(f.name + " — " + al.name + "에게 코스트 " + left + "을 건넨다", "og");
+  };
+  B.aiTurn0 = async function (f, queue) {
     var foes = this.foes(f); if (!foes.length) return;
     var self = this;
     /* 오의 */
@@ -1498,7 +1621,7 @@
     var self = this, live = this.f.filter(alive);
     this.say("── " + this.round + "라운드 ──", "rd");
     live.forEach(function (f) { f.last.hitOn = (f.R && f.R.hitOn) || {}; f.last.cardOn = (f.R && f.R.cardOn) || {}; if (f.feignNext) { f.feignNext = false; f.hidden = 2; } });
-    live.forEach(function (f) { f.last.sm = !!f.R.sm || !!f.R.smx2; f.last.hurtBy = f.R.hurtBy; f.last.atk = !!f.last.atkNow; f.last.atkNow = false; f.R = { hurtBy: {} }; f.spent = 0; f.stun = false; f.gone = false; f.bankNow = f.bankNext || 0; f.bankNext = 0; if (f.passive.some(function (cl) { return cl.effs.some(function (e) { return e.key === "predict"; }); })) { var pf = self.foes(f).sort(function (a, b) { return dist(a.pos, f.pos) - dist(b.pos, f.pos); })[0]; var pw = f.passive.some(function (cl) { return cl.effs.some(function (e) { return e.key === "predwide"; }); }); f.R.pred = {}; if (pf && Math.random() < (pw ? 0.75 : 0.6)) f.R.pred[pf.id] = true; } self.adjFoes(f).forEach(function (g) { (f.B.adjSeen = f.B.adjSeen || {})[g.id] = 1; }); });
+    live.forEach(function (f) { f.last.sm = !!f.R.sm || !!f.R.smx2; f.last.opt = !!f.R.opt; f.last.miss = !!f.R.miss; f.last.lostbet = !!f.R.lostbet; f.last.front = f.R.front || {}; if (f.sky === 1 && !f.skydelay) f.sky = 2; f.last.hurtBy = f.R.hurtBy; f.last.atk = !!f.last.atkNow; f.last.atkNow = false; f.R = { hurtBy: {} }; f.spent = 0; f.stun = false; f.gone = false; f.bankNow = f.bankNext || 0; f.bankNext = 0; if (f.passive.some(function (cl) { return cl.effs.some(function (e) { return e.key === "predict"; }); })) { var pf = self.foes(f).sort(function (a, b) { return dist(a.pos, f.pos) - dist(b.pos, f.pos); })[0]; var pw = f.passive.some(function (cl) { return cl.effs.some(function (e) { return e.key === "predwide"; }); }); f.R.pred = {}; if (pf && Math.random() < (pw ? 0.75 : 0.6)) f.R.pred[pf.id] = true; } self.adjFoes(f).forEach(function (g) { (f.B.adjSeen = f.B.adjSeen || {})[g.id] = 1; }); });
     var mobPow = null;
     var pk = function (g) { return g.flags.openpow ? 0 : ((g.flags.lastpow && !g.used.lastpow) || (g.flags.peek && !g.used.peek)) ? 2 : 1; };
     var powOrder = live.slice().sort(function (a, b) { return pk(a) - pk(b); }), pubPow = {};
@@ -1511,7 +1634,7 @@
       f._know = kn;
       if (f.grade === "졸개" && f.side === 1 && mobPow) { f.pow = mobPow; continue; }
       f.pow = f.ctrl && f.ctrl.pow ? await f.ctrl.pow(f, this) : this.aiPow(f);
-      var cap = 6; f.buffs.forEach(function (b) { if (b.key === "powcap") cap = Math.min(cap, b.v); }); f.pow = Math.min(f.pow, cap);
+      var cap = 6; f.buffs.forEach(function (b) { if (b.key === "powcap") cap = Math.min(cap, b.v); }); if (f.drug && f.drug === this.round) f.pow = Math.max(f.pow, 4); f.pow = Math.min(f.pow, cap);
       if (f.grade === "졸개" && f.side === 1) mobPow = f.pow;
       f._powRound = this.round; if (f.flags.openpow) pubPow[f.id] = f.pow;
       if (f.powDown) f.pow = Math.max(1, f.pow - f.powDown);
@@ -1522,7 +1645,11 @@
     var order = live.slice().sort(function (a, b) { return b.pow - a.pow || (hasBuff(b, "first") || b.flags.first ? 1 : 0) - (hasBuff(a, "first") || a.flags.first ? 1 : 0) || (Math.random() - 0.5); });
     for (var j = 0; j < order.length; j++) {
       var m = order[j]; if (!alive(m)) continue;
-      var to = m.ctrl && m.ctrl.move ? await m.ctrl.move(m, this) : this.aiMove(m);
+      if (m.sky === 1) continue;
+      if (m.sky === 2 && !(m.ctrl && m.ctrl.move)) { this.land(m); continue; }
+      m.R.reach0 = {}; m.R.steps0 = this.moveSteps(m); (function (mm) { self.reachable(mm).forEach(function (c) { mm.R.reach0[c.x + "," + c.y] = c.d; }); })(m);
+      var wasSky = m.sky, to = m.ctrl && m.ctrl.move ? await m.ctrl.move(m, this) : this.aiMove(m);
+      if (wasSky) { m.sky = 0; m.R.dive = true; }
       m.R.prevPos = { x: m.pos.x, y: m.pos.y }; var nd0 = Math.min.apply(null, this.foes(m).map(function (g) { return dist(g.pos, m.pos); }).concat([99]));
       if (to && (to.x !== m.pos.x || to.y !== m.pos.y)) { m.R.moved = Math.max(Math.abs(to.x - m.pos.x), Math.abs(to.y - m.pos.y)); m.pos = { x: to.x, y: to.y }; }
     }
@@ -1533,6 +1660,7 @@
       if (b1 > b0) m.R.back = true;
       fs.forEach(function (o) { o.passive.forEach(function (cl) { cl.effs.forEach(function (e) { if (e.key !== "approachhit" || !self.clOk(o, cl, m, null) || !self.limOk(o, cl)) return; if (dist(o.pos, m.pos) < dist(o.pos, m.R.prevPos)) { self.limUse(o, cl); var ev5 = m.stun ? { ok: false } : self.check(m, e.arg || "신법", 0, "회피", { foe: o, isEv: true }); if (!ev5.ok) self.hurt(m, "사격전", 1, o); } }); }); });
     });
+    if (this.night && this.night.n < 4 && this.night.r !== this.round) { if (this.night.r) this.night.n++; this.night.r = this.round; }
     this.zones.forEach(function (z) { if (z.follow && alive(z.follow)) z.c = { x: z.follow.pos.x, y: z.follow.pos.y }; });
     /* 북원 마세: 이동 단계에 N칸 이상 움직였으면 기세를 얻는다(mvmk:이름:N, 카드마다 라운드에 1번) */
     live.forEach(function (f) { if (!alive(f)) return; f.passive.forEach(function (cl) { cl.effs.forEach(function (e) { if (e.key !== "mvmk") return; var q = e.arg.split(":"); if ((f.R.moved || 0) >= Number(q[1] || 3)) self.applyEff({ key: "mk", arg: q[0], v: 1 }, f, f, {}); }); }); });
@@ -1547,7 +1675,7 @@
         var g = grp[k];
         if (g.gone) continue;
         if (g.stun && !g.flags.stunatk) { this.say(g.name + " — 주화입마라 아무것도 못 한다", "dim"); g.R.acted = true; continue; }
-        if (g.ctrl && g.ctrl.turn) await g.ctrl.turn(g, this, queue); else await this.aiTurn(g, queue);
+        if (g.ctrl && g.ctrl.turn) { await g.ctrl.turn(g, this, queue); if (alive(g) && g.flags.cansoar && !g.R.atk && !g.R.dive && !g.sky) this.soar(g); if (alive(g) && g.flags.give) this.give(g); } else await this.aiTurn(g, queue);
         if (quickOf(g) && queue.length) { this.say(g.name + " — " + (g.flags.quick ? "쾌수" : "발도술") + ": 결과를 곧바로 처리한다", "dim"); queue.forEach(function (fn) { fn(); }); queue = []; }
         g.R.acted = true;
         while (this._againQ && this._againQ.length) { var aq = this._againQ.shift(); queue.forEach(function (fn) { fn(); }); queue = []; if (alive(aq.f) && alive(aq.t)) { this.say(aq.f.name + " — " + aq.a.name + " 한 번 더", "dim"); await this.attack(aq.f, aq.a, aq.t, [], queue, aq.depth); } }
@@ -1594,6 +1722,9 @@
       if (!alive(f)) return;
       if (f.buffs.some(function (b) { return b.key === "endst"; })) self.statusRoll(f);
       if (alive(f) && self.cellOf(f) === "!") { self.say(f.name + " — 위험지", "hit"); self.statusRoll(f); }
+      if (self.night && f.side !== self.night.side && !f.sky && (self.night.left ? f.pos.x < self.night.n : f.pos.x > 5 - self.night.n)) { self.say(f.name + " — 밤에 따라잡힌다", "hit"); self.hurt(f, "집단전", 1, self.night.by); if (!alive(f)) return; }
+      if (self.foes(f).some(function (g) { return g.flags.gang; }) && f.R.hitters && Object.keys(f.R.hitters).length >= 2) { self.say(f.name + " — 여럿의 칼이 모인다", "og"); self.hurt(f, "접근전", 1, null); if (!alive(f)) return; }
+      f.B.pin = !f.sky && self.adjFoes(f).length > 0;
       f.stun = false;
       Object.keys(f.st).forEach(function (s) {
         if (s === "행방불명" && f.gone) { delete f.st[s]; return; }
@@ -1866,7 +1997,7 @@
       var atks = me.attacks.map(function (a, i) {
         var sk = bestSkill(me, a.sk), tn = tnOf(me, sk);
         var why = me.R.atk ? "이미 공격함" : a.cost > budget ? "코스트 부족" : tn >= 99 ? "판정할 수 없음" : me.st["내상"] === a.name ? "내상" : (a.uses && (me.B.names[a.name] || 0) >= a.uses) ? "횟수를 다 씀" : (a.needmv && (me.R.moved || 0) < a.needmv) ? "이동이 모자람" : "", dis = !!why;
-        return '<label class="pick' + (dis ? " off" : "") + '"><input type="radio" name="sp-a" value="' + i + '"' + (sel.atk === i ? " checked" : "") + (dis ? " disabled" : "") + '><span><span class="nm">' + esc(a.name) + '</span> <span class="hint">《' + esc(sk) + "》 " + (tn >= 99 ? "—" : tn + "+") + " · 간격 " + b.rangeOfAtk(me, a) + " · 코스트 " + a.cost + " · " + esc(a.type) + (a.type === "집단전" ? "" : " " + a.dmg) + (a.area !== "one" ? " · 여럿" : "") + (why ? " · <b>" + why + "</b>" : "") + "</span></span></label>";
+        return '<label class="pick' + (dis ? " off" : "") + '"><input type="radio" name="sp-a" value="' + i + '"' + (sel.atk === i ? " checked" : "") + (dis ? " disabled" : "") + '><span><span class="nm">' + esc(a.name + (a.label ? " (" + a.label + ")" : "")) + '</span> <span class="hint">《' + esc(sk) + "》 " + (tn >= 99 ? "—" : tn + "+") + " · 간격 " + b.rangeOfAtk(me, a) + " · 코스트 " + a.cost + " · " + esc(a.type) + (a.type === "집단전" ? "" : " " + a.dmg) + (a.area !== "one" ? " · 여럿" : "") + (why ? " · <b>" + why + "</b>" : "") + "</span></span></label>";
       }).join("");
       var sups = me.supports.map(function (s, i) { if (s.trig !== "H" || !b.clOk(me, s.cl, null, atkA)) return ""; return '<label class="hint"><input type="checkbox" data-sup="' + i + '"' + ((sel.sup || []).indexOf(i) >= 0 ? " checked" : "") + "> 명중 직전 보조 " + esc(s.n) + " (코스트 " + s.cost + ")</label>"; }).join(" ");
       var tsups = me.supports.map(function (s, i) { if (s.trig !== "T" || !b.limOk(me, s.cl)) return ""; return '<label class="hint"><input type="checkbox" data-tsup="' + i + '"' + ((sel.tsup || []).indexOf(i) >= 0 ? " checked" : "") + "> 턴 보조 " + esc(s.n) + " (코스트 " + s.cost + ")</label>"; }).join(" ");
