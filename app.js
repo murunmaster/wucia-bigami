@@ -2130,7 +2130,7 @@ function rollChar(opt) {
   });
   /* 4. 보급품 3개 */
   var sup = DATA.items.filter(function (r) { return r.t === "보급품"; });
-  for (var j = 0; j < 3 && sup.length; j++) { var it = pick(sup).n; c.items[it] = (c.items[it] || 0) + 1; }
+  for (var j = 0; j < Math.min(3, supCap(c)) && sup.length; j++) { var it = pick(sup).n; c.items[it] = (c.items[it] || 0) + 1; }
   /* 5. 이름·별호·한 줄 내력: 가장 많이 쓰는 병기 특기를 별호에 */
   var mainSk = "";
   c.mg.forEach(function (n) { var r = find(DATA.muk, n); if (!mainSk && r.t === "공격" && NICK.by[r.sk]) mainSk = r.sk; });

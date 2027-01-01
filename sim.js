@@ -123,6 +123,9 @@
       pow: 0, spent: 0, stun: false, dealt: 0, ogUse: 0, used: {}, lim: {}, hidden: 0, debt: 0, traitor: false,
       R: {}, B: { hurtBy: {}, dealtTo: {}, atkUsed: 0, names: {} }, last: { atk: false }
     };
+    var mob = opt.grade === "졸개", beast = opt.grade === "이물", lv0 = lvi(f);
+    if (mob || beast) { c.bg = []; c.ougi = []; f.tnFix = mob ? (lv0 >= 4 ? 6 : lv0 >= 2 ? 7 : 8) : lv0 >= 4 ? 5 : 6; }
+    if (mob) { var rs = (c.mg || []).map(function (n) { return A.find(n); }).filter(function (r) { return r && r.n; }), one = rs.filter(function (r) { return r.t === "공격" && !/전투당/.test(r.e || ""); })[0] || rs.filter(function (r) { return r.t === "공격"; })[0], sup = lv0 >= 2 ? rs.filter(function (r) { return r.t === "보조"; })[0] : null; c.mg = [one, sup].filter(Boolean).map(function (r) { return r.n; }); }
     f.mgs = (c.mg || []).map(function (n) { var r = A.find(n); return r ? { r: r, fx: compile(r.n) } : null; }).filter(Boolean);
     f.passive = []; f.attacks = []; f.supports = [];
     var basic = { name: "접근전 공격", t: "공격", sk: c.atk || "", r: 1, minR: 0, cost: 0, type: "접근전", dmg: 1, area: "one", cl: [], s: c.school || "", basic: true };
@@ -168,7 +171,7 @@
     if (c.school === "소림사") f.flags.front = true;
     f.unparsed = f.mgs.filter(function (m) { var g = fxGaps(m.r.n); return g.unk || g.none; }).map(function (m) { return m.r.n; });
     f.ougi = (window.WX_OG ? WX_OG.migrate(c.ougi, (c.group || "") + " " + (c.school || "")).list : (c.ougi || [])).filter(function (o) { return o && o.form; }).map(function (o, i) { return { i: i, name: o.name || "무명 오의", form: o.form, skill: o.skill, mods: o.mods || [] }; });
-    if (f.grade === "졸개") { f.pool = 1; f.extra = 0; }
+    if (f.grade === "졸개") { f.pool = 1; f.extra = 0; if (f.attacks.length > 1) f.attacks.shift(); } /* 졸개는 공격 무공 하나뿐이다 */
     if (f.grade === "이물") f.pool = Math.max(1, Number(opt.hp) || 4);
     if (f.grade === "두목") f.extra += Math.max(0, Number(opt.bossHp) || 0);
     return f;
@@ -199,6 +202,7 @@
 
   /* 판정치: 잃은 분야와 마비된 특기는 기준에서 뺀다 */
   function tnOf(f, sk) {
+    if (f.tnFix) return f.tnFix;
     var key = Object.keys(f.lost).sort().join() + "|" + (f.st["마비"] || "") + "|" + (f.flags.lostok || hasBuff(f, "lostok") ? 1 : 0);
     if (f._tnKey !== key) {
       var lostOk = f.flags.lostok || hasBuff(f, "lostok");
@@ -460,6 +464,7 @@
     this.foes(f).forEach(function (g) { if (!g.pos || !f.pos || !near(g.pos, f.pos)) return; g.passive.forEach(function (cl) { cl.effs.forEach(function (e) { if (e.key === "faura" && String(e.arg).replace(/-?\d+$/, "") === key) sum += num(String(e.arg).replace(/^[a-z]+/, ""), 0); }); }); });
     f.buffs.forEach(function (b) {
       if (b.key !== key) return;
+      if (b.late && b.left > 1) return; /* 반동: 마지막 한 라운드에만 */
       if (self._noP && b.og) return;
       if (b.sub && !self.cond(b.sub, f, foe, atk)) return;
       sum += b.v; if (commit && b.uses) { b.uses--; if (b.uses <= 0) b.left = 0; }
@@ -549,7 +554,7 @@
     if (s === "한기" && f.st["한기"]) { s = "빙결"; }
     if (s === "빙결") { f.st["한기"] = true; f.st["빙결"] = this.round + 1; this.say(f.name + " 〔빙결〕", "hit"); return; }
     if (s === "마비") { var sk = (f.c.skills || []).filter(function (x) { return !f.lost[A.fieldOf(x)]; }); f.st[s] = sk.length ? pick(sk) : "?"; }
-    else if (s === "내상") { var a = f.attacks.filter(function (x) { return !x.basic; }); f.st[s] = a.length ? pick(a).name : "?"; }
+    else if (s === "내상") { var a = (f.mgs || []).map(function (m) { return m.r.n; }); f.st[s] = a.length ? pick(a) : "?"; }
     else f.st[s] = true;
     this.say(f.name + " 상태이상 〔" + s + "〕" + (typeof f.st[s] === "string" ? " (" + f.st[s] + ")" : ""), "hit");
   };
@@ -593,7 +598,7 @@
         var tdx = f.passive.filter(function (cl) { return cl.effs.some(function (e) { return e.key === "thornsd"; }) && self.clOk(f, cl, src, o.atk); })[0];
         if (tdx && src) { this.limUse(f, tdx); var te = tdx.effs.filter(function (e) { return e.key === "thornsd"; })[0]; if (te.arg === "g") this.hurt(src, "집단전", 1, f); else if (te.arg === "debt") src.debt++; }
       }
-      if (o.pierce && orig > 0 && n < 1) n = 1;
+      if ((o.pierce || (o.atk && o.atk._ogp)) && orig > 0 && n < 1) n = 1;
     }
     if (n <= 0) return 0;
     if (o.dsup && !f.pool && o.dsup.some(function (cl) { return cl.effs.some(function (e) { return e.key === "survive" || e.key === "feign"; }); })) { var keep = hpLeft(f) - 1; if (n > keep) { var fg = o.dsup.some(function (cl) { return cl.effs.some(function (e) { return e.key === "feign"; }); }); this.say(f.name + (fg ? " — 쓰러진 척한다" : " — 쓰러질 자리에서 버틴다"), "og"); n = Math.max(0, keep); if (fg) { f.gone = true; f.feignNext = true; } } if (n <= 0) return 0; }
@@ -674,12 +679,15 @@
     for (var i = 0; i < n; i++) {
       var nx = t.pos.x + dx, ny = t.pos.y + dy;
       if (toward && nx === from.x && ny === from.y) break;
+      if (this.grid && this.grid[ny] && this.grid[ny][nx] === "_") { this.say(t.name + " — 낭떠러지로 떨어진다", "hit"); this.hurt(t, "접근전", 1, null); if (alive(t)) t.gone = true; break; }
       if (!this.free(nx, ny)) break;
       t.pos = { x: nx, y: ny }; moved++;
     }
     if (moved) this.say(t.name + " " + moved + "칸 " + (toward ? "끌려온다" : "밀려난다"), "dim");
     return moved;
   };
+  /* 얼음: 이동을 마치면 온 방향으로 1칸 더 미끄러진다. 막혀 있으면 멈춘다 */
+  B.slide = function (f, from) { if (this.cellOf(f) !== "i" || f.sky) return; var x = f.pos.x + Math.sign(f.pos.x - from.x), y = f.pos.y + Math.sign(f.pos.y - from.y); if (this.free(x, y)) { f.pos = { x: x, y: y }; this.say(f.name + " — 얼음에 미끄러진다", "dim"); } };
   B.stepAway = function (f, n) {
     var foes = this.foes(f), best = f.pos, bs = -1, self = this;
     this.reachable(f, n).forEach(function (c) { var s = Math.min.apply(null, foes.map(function (g) { return cheb(c, g.pos); }).concat([9])); if (s > bs) { bs = s; best = c; } });
@@ -830,7 +838,8 @@
     if (hasMod(o, "궁지") && hpLeft(f) > 3) return false;
     if (hasMod(o, "역경") && !Object.keys(f.st).length && !f.stun) return false;
     if (target && hasMod(o, "협의") && hpLeft(target) < hpLeft(f)) return false;
-    if (hasMod(o, "원한") && (!target || !(f.c.rel || []).some(function (r) { return r.n && r.n === target.name && EMO_NEG.indexOf(r.emo) >= 0; }))) return false;
+    if (target && hasMod(o, "일로") && f.pos.x !== target.pos.x && f.pos.y !== target.pos.y) return false;
+    if (target && hasMod(o, "원한") && ( !(f.c.rel || []).some(function (r) { return r.n && r.n === target.name && EMO_NEG.indexOf(r.emo) >= 0; }))) return false;
     if (hasMod(o, "소진")) { var it = f.c.items || {}, n = Object.keys(it).reduce(function (s, k) { return s + (it[k] || 0); }, 0) - (f.used.items || 0); if (n <= 0) return false; }
     return true;
   };
@@ -862,6 +871,7 @@
     this.say("★ " + f.name + " 오의 「" + o.name + "」 (" + o.form + ((o.mods || []).length ? " · " + o.mods.join("·") : "") + ")", "og");
     if (this.breakOugi(f, o, target)) return;
     var dur = 2 + (hasMod(o, "버티기") ? 1 : 0) - (hasMod(o, "단시") ? 1 : 0);
+    if (/^(일격|만상)·/.test(o.form) && hasMod(o, "탈력")) f.buffs.push({ key: "ea", v: -1, left: 1 });
     if (k === "strike") {
       var dmg = (/근거리|·절|·관/.test(o.form) ? RULES.ogNear : RULES.ogFar) + (hasMod(o, "베기") ? 1 : 0) - (hasMod(o, "미력") ? 1 : 0);
       if (/·관/.test(o.form)) f.buffs.push({ key: "immob", v: 1, left: 2 });
@@ -891,15 +901,15 @@
         if (lostAny && hasMod(o, "삼키기")) self.heal(f, 1);
       });
     }
-    else if (k === "awake") { var awv = /^화신/.test(o.form) ? 1 : 2; f.buffs.push({ key: "all", v: awv, left: dur }); if (/^화신/.test(o.form)) f.buffs.push({ key: "dm", v: 1, left: dur, uses: 1 }); if (/^화신/.test(o.form) && hasMod(o, "반동")) f.buffs.push({ key: "all", v: -1, left: dur + 1, late: dur }); if (hasMod(o, "나누기")) { var al = this.friends(f).filter(function (g) { return g !== f && cheb(g.pos, f.pos) <= 2; })[0]; if (al) al.buffs.push({ key: "all", v: awv, left: dur }); } }
+    else if (k === "awake") { var awv = /^화신/.test(o.form) ? 1 : 2; f.buffs.push({ key: "all", v: awv, left: dur }); if (/^화신/.test(o.form)) f.buffs.push({ key: "dm", v: 1, left: dur, uses: 1 }); if (/^화신/.test(o.form) && hasMod(o, "반동")) f.buffs.push({ key: "all", v: -1, left: dur + 1, late: true }); if (hasMod(o, "나누기")) { var al = this.friends(f).filter(function (g) { return g !== f && cheb(g.pos, f.pos) <= 2; })[0]; if (al) al.buffs.push({ key: "all", v: awv, left: dur }); } }
     else if (k === "instant") { f.instant = { name: o.name, sp: hasMod(o, "빛내기"), next: hasMod(o, "잇기") }; }
-    else if (k === "chain") { var NO = RULES.newOg; f.R.chain = NO.chainN + (hasMod(o, "잇기") ? 1 : 0) - (hasMod(o, "미력") ? 1 : 0); f.R.chainAdv = NO.chainAdv + (hasMod(o, "빛내기") ? 1 : 0); f.R.chainFree = hasMod(o, "연격"); if (hasMod(o, "탈력")) f.buffs.push({ key: "ea", v: -1, left: 1 }); }
+    else if (k === "chain") { var NO = RULES.newOg; f.R.chain = NO.chainN + (hasMod(o, "잇기") ? 1 : 0) - (hasMod(o, "미력") ? 1 : 0); f.R.chainAdv = NO.chainAdv + (hasMod(o, "빛내기") ? 1 : 0); f.R.chainFree = hasMod(o, "연격"); f.R.chainPierce = hasMod(o, "뚫기"); if (hasMod(o, "빛내기")) f.buffs.push({ key: "ha", v: 1, left: 1, uses: 1 }); }
     else if (k === "drain") {
       var NO2 = RULES.newOg, dc = (/^일격·흡/.test(o.form) ? 1 : NO2.drainCl) + (hasMod(o, "두르기") ? 1 : 0);
       this.addBuff(target, { key: "cl", v: -dc }, f, dur); if (!/^일격·흡/.test(o.form)) f.buffs.push({ key: "cl", v: dc, left: dur });
       if (hasMod(o, "역류")) this.addBuff(target, { key: "nosup", v: 1 }, f, dur);
-      if (NO2.drainHp) { var dh = Math.max(0, NO2.drainHp - (hasMod(o, "미력") ? 1 : 0)), tMg = isMg(target); queue.push(function () { var got = self.hurt(target, "사격전", dh, f, { og: true, pierce: hasMod(o, "뚫기") }); if (hasMod(o, "역혈") && tMg) { self.say(f.name + " — 마기가 역류한다", "hit"); self.hurt(f, "사격전", 1, null); } else if (got) self.heal(f, got + (hasMod(o, "삼키기") ? 1 : 0)); }); }
-      this.say(target.name + " 코스트 한계 -" + dc + ", " + f.name + " +" + dc, "og");
+      if (NO2.drainHp) { var dh = Math.max(0, NO2.drainHp + (hasMod(o, "베기") ? 1 : 0) - (hasMod(o, "미력") ? 1 : 0)), tMg = isMg(target); queue.push(function () { var got = self.hurt(target, "사격전", dh, f, { og: true, pierce: hasMod(o, "뚫기") }); if (hasMod(o, "역혈") && tMg) { self.say(f.name + " — 마기가 역류한다", "hit"); self.hurt(f, "사격전", 1, null); } else if (got) self.heal(f, got + (hasMod(o, "삼키기") ? 1 : 0)); }); }
+      this.say(target.name + " 코스트 한계 −" + dc + (/^일격·흡/.test(o.form) ? "" : ", " + f.name + " +" + dc), "og");
     }
     else if (k === "dash") {
       var NO3 = RULES.newOg, mvN = NO3.dashMv + (hasMod(o, "뻗기") ? 1 : 0) - (hasMod(o, "단척") ? 1 : 0);
@@ -908,19 +918,20 @@
       if (NO3.dashDm) f.buffs.push({ key: "dm", v: NO3.dashDm + (hasMod(o, "베기") ? 1 : 0), left: 1, uses: 1 });
       if (hasMod(o, "탈력")) f.buffs.push({ key: "ea", v: -1, left: 1 });
       if (NO3.dashNeg) f.buffs.push({ key: "negall", v: 1, left: 1, uses: NO3.dashNeg + (/^화신·신/.test(o.form) ? 1 : 0) + (hasMod(o, "버티기") ? 1 : 0) });
+      if (hasMod(o, "반동")) f.buffs.push({ key: "all", v: -1, left: dur, late: true });
       if (NO3.dashEd || hasMod(o, "베기")) f.buffs.push({ key: "ed", v: Math.max(NO3.dashEd, 1), left: 1, uses: 1 });
     }
     else if (k === "aura") {
       var NO4 = RULES.newOg, ad = NO4.auraDr + (hasMod(o, "두르기") ? 1 : 0) - (hasMod(o, "박벽") ? 1 : 0), au = NO4.auraDur + (hasMod(o, "버티기") ? 1 : 0);
-      this.friends(f).filter(function (g) { return cheb(g.pos, f.pos) <= (hasMod(o, "나누기") ? 2 : 1); }).forEach(function (g) { g.buffs.push({ key: "dr", v: ad, left: au, og: true }); if (g === f) g.buffs.push({ key: "drOnce", v: NO4.auraOnce, left: au, og: true }); if (NO4.auraSt || hasMod(o, "씻기")) g.buffs.push({ key: "immunest", v: 1, left: au }); if (hasMod(o, "반진")) g.buffs.push({ key: "thornsg", v: 1, left: au }); });
-      if (hasMod(o, "고정")) f.buffs.push({ key: "immob", v: 1, left: 2 });
+      this.friends(f).filter(function (g) { return cheb(g.pos, f.pos) <= (hasMod(o, "나누기") ? 2 : 1); }).forEach(function (g) { g.buffs.push({ key: "dr", v: ad, left: au, og: true }); if (g === f && !hasMod(o, "박벽")) g.buffs.push({ key: "drOnce", v: NO4.auraOnce, left: au, og: true }); if (NO4.auraSt || hasMod(o, "씻기")) g.buffs.push({ key: "immunest", v: 1, left: au }); if (hasMod(o, "반진")) g.buffs.push({ key: "thornsg", v: 1, left: au }); });
     }
     else if (k === "zdr") this.zones.push({ kind: "dr", side: f.side, c: { x: f.pos.x, y: f.pos.y }, rad: 1, rounds: dur, v: 2 + (hasMod(o, "두르기") ? 1 : 0) - (hasMod(o, "박벽") ? 1 : 0), follow: hasMod(o, "따르기") ? f : null });
     else if (k === "zdis" && /^영역·/.test(o.form)) this.zones.push({ kind: "dis", side: f.side, c: { x: f.pos.x, y: f.pos.y }, rad: hasMod(o, "나누기") ? 3 : 2, rounds: dur, follow: f });
     else if (k === "zdis") this.zones.push({ kind: "dis", side: f.side, c: { x: (target || f).pos.x, y: (target || f).pos.y }, rad: 1, rounds: dur, squeeze: hasMod(o, "조이기"), follow: hasMod(o, "따르기") ? f : null });
     else if (k === "zban") { var zr = hasMod(o, "나누기") ? 3 : 2; this.zones.push({ kind: "nosup", side: f.side, c: { x: f.pos.x, y: f.pos.y }, rad: zr, rounds: dur, follow: f }); this.zones.push({ kind: "noougi", side: f.side, c: { x: f.pos.x, y: f.pos.y }, rad: zr, rounds: dur, follow: f }); var zself = this; this.foes(f).forEach(function (g) { if (g.pos && cheb(g.pos, f.pos) <= zr) zself.addBuff(g, { key: "cl", v: -2 }, f, dur); }); }
+    if (/^영역·/.test(o.form) && hasMod(o, "고정")) f.buffs.push({ key: "immob", v: 1, left: 2 });
     if (/^영역·/.test(o.form) && hasMod(o, "파법")) this.zones.push({ kind: "noougi", side: f.side, c: { x: f.pos.x, y: f.pos.y }, rad: (hasMod(o, "나누기") ? 1 : 0) + (/^영역·정법/.test(o.form) ? 2 : 1), rounds: dur, follow: f });
-    if (k === "heal" && /^화신·회/.test(o.form)) { this.heal(f, 2); this.cleanse(f); f.stun = false; }
+    if (k === "heal" && /^화신·회/.test(o.form)) { this.heal(f, 2); this.cleanse(f, true); f.stun = false; if (hasMod(o, "반동")) f.buffs.push({ key: "all", v: -1, left: 2, late: true }); }
     else if (k === "heal") {
       var h = Math.max(d6(), d6()); if (hasMod(o, "다지기")) h = Math.max(3, h); if (hasMod(o, "기허")) h = Math.max(0, h - 2);
       this.heal(f, h); if (hasMod(o, "씻기")) { this.cleanse(f); f.stun = false; }
@@ -1024,7 +1035,7 @@
   B.supsFor = function (f, trig, foe, atk) {
     var self = this;
     if (hasBuff(f, "nosup") || f.st["빙결"] || f.stun) return [];
-    return f.supports.filter(function (s) { return s.trig === trig && (trig === "T" && !foe ? self.limOk(f, s.cl) : self.clOk(f, s.cl, foe, atk)) && (s.sk === "—" || tnOf(f, bestSkill(f, s.sk)) <= 8); });
+    return f.supports.filter(function (s) { return s.trig === trig && f.st["내상"] !== s.n && (trig === "T" && !foe ? self.limOk(f, s.cl) : self.clOk(f, s.cl, foe, atk)) && (s.sk === "—" || tnOf(f, bestSkill(f, s.sk)) <= 8); });
   };
 
   /* 곁의 아군: 노려진 아군 대신 대상이 되기(cover), 노려진 아군을 가리기(ahd) */
@@ -1386,14 +1397,14 @@
   var PH = {};
   function ph(tn, adv, pow) { adv = Math.max(-3, Math.min(3, adv)); var k = tn + "|" + adv + "|" + pow; if (PH[k] === undefined) PH[k] = pHit(tn, adv, pow); return PH[k]; }
 
-  B.aiPlan = function (f, pow, fromPos) {
+  B.aiPlan = function (f, pow, fromPos, notName) {
     var foes = this.foes(f), self = this, best = null, P0 = f.pos;
     if (hasBuff(f, "noatk")) return null;
     var budget = pow + this.mod(f, "cl") + this.escOf(f) + (f.bankNow || 0);
     f.attacks.forEach(function (a) {
       var cost = a.cost + self.mod(f, "cost");
       if (cost > budget) return;
-      if (f.st["내상"] === a.name) return;
+      if (f.st["내상"] === a.name || (notName && a.name === notName)) return;
       if (f.unarmed && !a.basic && A.fieldOf(bestSkill(f, a.sk)) === "병기") return;
       if (a._until && a._until < self.round) return;
       if (a.uses && (f.B.names[a.name] || 0) >= a.uses) return;
@@ -1563,7 +1574,7 @@
     var heal = this.ougiReady(f, "heal")[0]; if (heal && lost >= 3) this.useOugi(f, heal, f, queue);
     var aw = this.ougiReady(f, "awake")[0]; if (aw && this.round <= 2) this.useOugi(f, aw, f, queue);
     var zd = this.ougiReady(f, "zdr")[0]; if (zd && this.friends(f).filter(function (h) { return cheb(h.pos, f.pos) <= 1; }).length >= 2) this.useOugi(f, zd, f, queue);
-    var zs = this.ougiReady(f, "zdis")[0]; if (zs) { var near = foes.filter(function (g) { return cheb(g.pos, f.pos) <= 2; }); if (near.length) this.useOugi(f, zs, near[0], queue); }
+    var zs = this.ougiReady(f, "zdis")[0]; if (zs) { var nearZ = foes.filter(function (g) { return cheb(g.pos, f.pos) <= 2; }); if (nearZ.length) this.useOugi(f, zs, nearZ[0], queue); }
     var zb = this.ougiReady(f, "zban")[0]; if (zb && foes.some(function (g) { return near(g.pos, f.pos); }) && (this.round >= 2 || this.adjFoes(f).length >= 2 || Math.random() < 0.5)) this.useOugi(f, zb, f, queue);
     var ins = this.ougiReady(f, "instant")[0];
     if (ins && hasMod(ins, "뒤집기")) { f.flip = ins; ins = null; }
@@ -1586,13 +1597,13 @@
       if (s.cost <= budget) { budget -= s.cost; return true; } return false;
     }).slice(0, 2);
     var ch0 = this.ougiReady(f, "chain")[0];
-    if (ch0 && !f.stun && this.ougiOk(f, ch0, plan.g) && plan.a.dmg >= 1 && (this.round >= 2 || hpLeft(plan.g) <= 4 || Math.random() < 0.4)) { this.useOugi(f, ch0, plan.g, queue); if (f.R.chain) plan = { a: Object.assign({}, plan.a, { cost: 0 }), g: plan.g, v: plan.v }; }
+    if (ch0 && !f.stun && this.ougiOk(f, ch0, plan.g) && plan.a.dmg >= 1 && (this.round >= 2 || hpLeft(plan.g) <= 4 || Math.random() < 0.4)) { this.useOugi(f, ch0, plan.g, queue); if (f.R.chain) plan = { a: Object.assign({}, plan.a, { cost: 0, _ogp: f.R.chainPierce }), g: plan.g, v: plan.v }; }
     await this.attack(f, plan.a, plan.g, hs, queue);
     if (f.R.chain) {
       var times = f.R.chain - 1; f.R.chain = 0;
       for (var ci = 0; ci < times && alive(f) && !f.stun; ci++) {
-        var ca = Object.assign({}, plan.a, { cost: 0 });
-        var tgt2 = null; if (!f.R.chainFree) { if (!alive(plan.g)) break; tgt2 = plan.g; } else { var p3 = this.aiPlan(f, 6); if (!p3) break; tgt2 = p3.g; ca = Object.assign({}, p3.a, { cost: 0 }); }
+        var ca = Object.assign({}, plan.a, { cost: 0, _ogp: f.R.chainPierce });
+        var tgt2 = null; if (!f.R.chainFree) { if (!alive(plan.g)) break; tgt2 = plan.g; } else { var p3 = this.aiPlan(f, 6); if (!p3) break; tgt2 = p3.g; ca = Object.assign({}, p3.a, { cost: 0, _ogp: f.R.chainPierce }); }
         f.buffs.push({ key: "ha", v: f.R.chainAdv || 1, left: 1, uses: 1 });
         this.say(f.name + " — 연환", "og");
         await this.attack(f, ca, tgt2, [], queue);
@@ -1600,6 +1611,10 @@
     }
     /* 두 번째 공격 */
     var two = hasBuff(f, "twoatk") || f.passive.some(function (cl) { return cl.effs.some(function (e) { return e.key === "twoatk"; }) && self.clOk(f, cl, null, null); });
+    if (!two && f.grade === "두목" && alive(f) && !f.stun && !f.R.ogSpent) {
+      var bp2 = this.aiPlan(f, f.pow, null, plan.a.name);
+      if (bp2 && bp2.a.cost <= this.budget(f)) await this.attack(f, bp2.a, bp2.g, [], queue);
+    }
     if (two && alive(f) && !f.stun) {
       var p2 = this.aiPlan(f, f.pow - f.spent > 0 ? f.pow : 0);
       if (p2 && p2.a.cost <= this.budget(f) && p2.a.cost <= 2) { f.buffs.push({ key: "ha", v: -1, left: 1, uses: 1 }); var tw = f.passive.filter(function (cl) { return cl.effs.some(function (e) { return e.key === "twoatk"; }); })[0]; if (tw) this.limUse(f, tw); f.buffs = f.buffs.filter(function (b) { return b.key !== "twoatk"; }); await this.attack(f, p2.a, p2.g, [], queue); }
@@ -1633,7 +1648,7 @@
       else if (f.flags.peek && !f.used.peek && seenP.length) { f.used.peek = 1; var pg = seenP.slice().sort(function (a, b) { return lvi(b) - lvi(a); })[0]; if (pg) { kn.push(pg.pow); this.say(f.name + " — 살기감지: " + pg.name + "의 공력을 본다", "dim"); } }
       f._know = kn;
       if (f.grade === "졸개" && f.side === 1 && mobPow) { f.pow = mobPow; continue; }
-      f.pow = f.ctrl && f.ctrl.pow ? await f.ctrl.pow(f, this) : this.aiPow(f);
+      f.pow = f.grade === "이물" && !f.ctrl ? d6() : f.ctrl && f.ctrl.pow ? await f.ctrl.pow(f, this) : this.aiPow(f);
       var cap = 6; f.buffs.forEach(function (b) { if (b.key === "powcap") cap = Math.min(cap, b.v); }); if (f.drug && f.drug === this.round) f.pow = Math.max(f.pow, 4); f.pow = Math.min(f.pow, cap);
       if (f.grade === "졸개" && f.side === 1) mobPow = f.pow;
       f._powRound = this.round; if (f.flags.openpow) pubPow[f.id] = f.pow;
@@ -1651,7 +1666,7 @@
       var wasSky = m.sky, to = m.ctrl && m.ctrl.move ? await m.ctrl.move(m, this) : this.aiMove(m);
       if (wasSky) { m.sky = 0; m.R.dive = true; }
       m.R.prevPos = { x: m.pos.x, y: m.pos.y }; var nd0 = Math.min.apply(null, this.foes(m).map(function (g) { return dist(g.pos, m.pos); }).concat([99]));
-      if (to && (to.x !== m.pos.x || to.y !== m.pos.y)) { m.R.moved = Math.max(Math.abs(to.x - m.pos.x), Math.abs(to.y - m.pos.y)); m.pos = { x: to.x, y: to.y }; }
+      if (to && (to.x !== m.pos.x || to.y !== m.pos.y)) { m.R.moved = Math.max(Math.abs(to.x - m.pos.x), Math.abs(to.y - m.pos.y)); m.pos = { x: to.x, y: to.y }; this.slide(m, m.R.prevPos); }
     }
     if (this.round === 1) live.forEach(function (f) { if (f.flags.dashr1) f.R.moved = Math.max(f.R.moved || 0, 2); });
     live.forEach(function (m) {
@@ -1720,8 +1735,9 @@
       if (f.flags.regen && alive(f) && d6() === 6) { self.say(f.name + " — 혈공재생", "ok"); self.heal(f, 1); }
       if (self.terrain === "극지" && !self.flag(f, "noterr") && !f.flags.nocold && d6() >= (f.flags.barefoot ? 4 : 5)) { self.say(f.name + " — 극지의 추위", "hit"); self.hurt(f, "사격전", 1, null); }
       if (!alive(f)) return;
-      if (f.buffs.some(function (b) { return b.key === "endst"; })) self.statusRoll(f);
-      if (alive(f) && self.cellOf(f) === "!") { self.say(f.name + " — 위험지", "hit"); self.statusRoll(f); }
+      if (f.buffs.some(function (b) { return b.key === "endst"; })) self.hurt(f, "집단전", 1, null);
+      if (!alive(f)) return;
+      if (alive(f) && self.cellOf(f) === "!") { self.say(f.name + " — 위험지", "hit"); self.hurt(f, "집단전", 1, null); if (!alive(f)) return; }
       if (self.night && f.side !== self.night.side && !f.sky && (self.night.left ? f.pos.x < self.night.n : f.pos.x > 5 - self.night.n)) { self.say(f.name + " — 밤에 따라잡힌다", "hit"); self.hurt(f, "집단전", 1, self.night.by); if (!alive(f)) return; }
       if (self.foes(f).some(function (g) { return g.flags.gang; }) && f.R.hitters && Object.keys(f.R.hitters).length >= 2) { self.say(f.name + " — 여럿의 칼이 모인다", "og"); self.hurt(f, "접근전", 1, null); if (!alive(f)) return; }
       f.B.pin = !f.sky && self.adjFoes(f).length > 0;
@@ -1820,6 +1836,9 @@
       var ns = Math.floor(Math.random() * 3), nw = Math.max(0, ns - L.mod), picked = [];
       function take(list, cnt) { list = list.slice(); for (var j = 0; j < cnt && list.length; j++) { var m = list.splice(Math.floor(Math.random() * list.length), 1)[0]; if ((m.n === "감추기" && picked.indexOf("호명(呼名)") >= 0) || (m.n === "호명(呼名)" && picked.indexOf("감추기") >= 0)) continue; picked.push(m.n); } }
       take(strong, ns); take(weak, nw + (Math.random() < 0.3 ? 1 : 0));
+      /* 강점은 약점 수 + 개조 점수까지 */
+      var ty = {}; fit.forEach(function (m) { ty[m.n] = m.t; }); var cnt = function (t) { return picked.filter(function (n) { return ty[n] === t; }).length; };
+      while (cnt("강점") > cnt("약점") + L.mod) picked.splice(picked.map(function (n) { return ty[n]; }).indexOf("강점"), 1);
       var sk = pick(c.skills && c.skills.length ? c.skills : ["검"]);
       out.push({ name: pick(dark ? OG_PRE_M : OG_PRE) + pick(OG_SUF[k]), skill: sk, form: form, mods: picked });
     }
