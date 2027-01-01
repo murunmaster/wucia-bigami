@@ -32,4 +32,6 @@
   }
   /* 이미 있는 구역에 던전 표시 */
   if (Z && Z.maps) [["r-fujian", "ns", "폐사"], ["qingcheng", "ts", "동굴"], ["dali", "eh", "수중"]].forEach(function (a) { var m = Z.maps.filter(function (x) { return x.id === a[0]; })[0]; if (!m) return; var z = m.zones.filter(function (x) { return x.id === a[1]; })[0]; if (z && !z.dg) z.dg = a[2]; });
+  /* 던전을 거둔 곳(2027-01-01): 창랑루는 술집, 후곡은거는 빈 굴. 활묘는 은거지로 */
+  if (Z && Z.maps) [["suzhou", "cr", ""], ["emei", "ys", ""], ["seoan", "hm", "은거지"]].forEach(function (a) { var m = Z.maps.filter(function (x) { return x.id === a[0]; })[0], z = m && m.zones.filter(function (x) { return x.id === a[1]; })[0]; if (!z) return; if (a[2]) z.dg = a[2]; else delete z.dg; });
 })();

@@ -26,7 +26,7 @@
     ["suzhou", "hq", "고분"], ["anyang", "yx", "고분"], ["hangzhou", "lf", "요괴굴"], ["r-hoguang", "wl", "요괴굴"],
     ["huangshan", "xh", "요괴굴"], ["noegong", "jy", "동굴"], ["r-guizhou", "dg", "동굴"], ["emei", "jl", "동굴"],
     ["gonryun", "sw", "설원"], ["bukhae", "oh", "성지"], ["dongpyeong", "ys", "늪"], ["akyang", "gs", "수중"],
-    ["yungjung", "pm", "기관"], ["r-shaanxi", "ps", "산채"], ["seoan", "jn", "은거지"], ["cheonchuk", "nl", "폐허"],
+    ["yungjung", "pm", "기관"], ["r-shaanxi", "ps", "산채"], ["cheonchuk", "nl", "폐허"],
     ["yungang", "gl", "장소형"], ["r-henan", "jg", "장소형"]
   ].forEach(function (d) { var z = zoneOf(d[0], d[1]); if (z) z.dg = d[2]; });
 })();
