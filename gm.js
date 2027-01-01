@@ -172,9 +172,20 @@
     (A.memo || []).forEach(function (m) {
       GM.npc.forEach(function (n) { if (n.n === m.n && (!m.id || n.id === m.id) && String(n.memo || "").indexOf(m.key) < 0) { col.doc(n.id).update({ memo: ((n.memo || "") + " " + m.add).trim() }).catch(function () { }); } });
     });
+    /* 새로 지은 사람: id가 같고 판 번호(dv)가 낮은 시트만 한 번 통째로 바꾼다. 옛 시트는 gmbak에 옮겨 적는다 */
+    var put = {}, n2 = 0;
+    (A.put || []).forEach(function (m) {
+      GM.npc.forEach(function (n) {
+        if (n.id !== m.id || (n.dv || 0) >= (m.dv || 1)) return;
+        put[n.id] = 1; n2++;
+        var d = JSON.parse(JSON.stringify(m)); delete d.id;
+        DB.collection("gmbak").doc("npc" + (m.dv || 1) + "-" + n.id).set(n).then(function () { return col.doc(n.id).set(d); }).catch(function () { });
+      });
+    });
+    if (n2 && window.toast) toast("서고 NPC " + n2 + "명을 새로 지은 시트로 바꿨어요");
     /* 글 고치기: 옛 문구가 남아 있으면 새 문구로 바꾼다 */
     (A.fix || []).forEach(function (m) {
-      GM.npc.forEach(function (n) { var v = String(n[m.f] || ""); if (n.n === m.n && v.indexOf(m.from) >= 0 && (m.from.indexOf(m.to) >= 0 || v.indexOf(m.to) < 0)) { var u = {}; u[m.f] = v.split(m.from).join(m.to); col.doc(n.id).update(u).catch(function () { }); } });
+      GM.npc.forEach(function (n) { if (put[n.id]) return; var v = String(n[m.f] || ""); if (n.n === m.n && v.indexOf(m.from) >= 0 && (m.from.indexOf(m.to) >= 0 || v.indexOf(m.to) < 0)) { var u = {}; u[m.f] = n[m.f] = v.split(m.from).join(m.to); col.doc(n.id).update(u).catch(function () { }); } });
     });
     try { localStorage.setItem(mk, JSON.stringify(done)); } catch (x) { }
     if (n0 && window.toast) toast("강호사 NPC " + n0 + "명을 서고에 넣었어요");
@@ -204,7 +215,7 @@
     });
     /* 글 고치기: 필드에 옛 문구가 남아 있으면 새 문구로 바꾼다 */
     (A.fix || []).forEach(function (m) {
-      GM.gibo.forEach(function (g) { var v = String(g[m.f] || ""); if (g.n === m.n && v.indexOf(m.from) >= 0 && (m.from.indexOf(m.to) >= 0 || v.indexOf(m.to) < 0)) { var u = {}; u[m.f] = v.split(m.from).join(m.to); col.doc(g.id).update(u).catch(function () { }); } });
+      GM.gibo.forEach(function (g) { var v = String(g[m.f] || ""); if (g.n === m.n && v.indexOf(m.from) >= 0 && (m.from.indexOf(m.to) >= 0 || v.indexOf(m.to) < 0)) { var u = {}; u[m.f] = g[m.f] = v.split(m.from).join(m.to); col.doc(g.id).update(u).catch(function () { }); } });
     });
     try { localStorage.setItem(mk, JSON.stringify(done)); } catch (x) { }
     if (n0 && window.toast) toast("기보 " + n0 + "개를 서고에 넣었어요");
