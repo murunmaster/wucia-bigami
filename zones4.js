@@ -27,6 +27,8 @@
     ["huangshan", "xh", "요괴굴"], ["noegong", "jy", "동굴"], ["r-guizhou", "dg", "동굴"], ["emei", "jl", "동굴"],
     ["gonryun", "sw", "설원"], ["bukhae", "oh", "성지"], ["dongpyeong", "ys", "늪"], ["akyang", "gs", "수중"],
     ["yungjung", "pm", "기관"], ["r-shaanxi", "ps", "산채"], ["cheonchuk", "nl", "폐허"],
-    ["yungang", "gl", "장소형"], ["r-henan", "jg", "장소형"]
+    ["yungang", "gl", "장소형"], ["r-henan", "jg", "장소형"],
+    /* 마도문파 일곱 집(공동산 탄쟁협은 이미 던전이다) */
+    ["sungsan", "db", "장원"], ["r-shanxi", "sd", "관아"], ["r-jiangxi", "sd", "서원"], ["r-namjikrye", "nr", "수중"], ["r-shaanxi", "yd", "은거지"], ["r-sichuan", "gj", "장원"]
   ].forEach(function (d) { var z = zoneOf(d[0], d[1]); if (z) z.dg = d[2]; });
 })();

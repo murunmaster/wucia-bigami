@@ -64,12 +64,13 @@ function hasMgN(c, n) { return (c.mg || []).some(function (x) { return String(x)
 function supCap(c) { return (hasBgN(c, "가산") ? 5 : hasBgN(c, "무일푼") ? 2 : 3) + (hasMgN(c, "목우유마") ? 2 : 0); }
 /* 익힌 무공 가운데 율령에 어긋나는 것 */
 function mgIssues(c) {
-  var high = [], alien = [], magic = [], miss = [], other = [], secret = [], up = hasBgN(c, "등천주") ? 1 : 0;
+  var high = [], alien = [], magic = [], miss = [], other = [], secret = [], mado = [], free = [], up = hasBgN(c, "등천주") ? 1 : 0, bando = hasBgN(c, "마문반도") ? 1 : 0;
   (c.mg || []).forEach(function (n) {
     var r = find(DATA.muk, n), b = splitName(n)[0]; if (!r.lv) { miss.push(b); return; }
     var d = lvIdx(r.lv) - lvIdx(c.lv);
     if (d === 1 && up && r.s === "무당파") up = 0; else if (d > 0) high.push(b + "(" + r.lv + ")");
-    if (isMagong(r)) { magic.push(b); if (r.s !== "마공" && !schoolMatch(r, c)) alien.push(b + "(" + r.s + ")"); } else if (r.s === "비급") secret.push(b); else if (!isGeneral(r) && !schoolMatch(r, c)) other.push(r);
+    if (isMado(r)) { mado.push(b + "(" + r.s + ")"); if (bando) { bando = 0; free.push(b); } else magic.push(b); }
+    else if (isMagong(r)) { magic.push(b); if (r.s !== "마공" && !schoolMatch(r, c)) alien.push(b + "(" + r.s + ")"); } else if (r.s === "비급") secret.push(b); else if (!isGeneral(r) && !schoolMatch(r, c)) other.push(r);
   });
   var spell = (DATA.skills || []).filter(function (x) { return x.f === "술법"; }).map(function (x) { return x.n; }), left = other.slice();
   function use(k, ok) { for (; k > 0; k--) { var i = left.findIndex(ok); if (i < 0) return; left.splice(i, 1); } }
@@ -77,7 +78,7 @@ function mgIssues(c) {
   if (hasBgN(c, "술법실험")) use(1, function (r) { return spell.indexOf(r.sk) >= 0; });
   if (hasBgN(c, "유맥") && c.group !== "실전문파") { var one = (left.filter(function (r) { return r.g === "실전문파"; })[0] || {}).s; use(2, function (r) { return r.g === "실전문파" && r.s === one; }); }
   use((hasBgN(c, "비급") ? 1 : 0) + (hasBgN(c, "잡학무공") ? 2 : 0), function () { return true; });
-  return { high: high, alien: alien, magic: magic, miss: miss, secret: secret, other: left.map(function (r) { return splitName(r.n)[0] + "(" + r.s + ")"; }) };
+  return { high: high, alien: alien, magic: magic, mado: mado, free: free, miss: miss, secret: secret, other: left.map(function (r) { return splitName(r.n)[0] + "(" + r.s + ")"; }) };
 }
 function yeonCap(lv) { var i = LEVELS.indexOf(lv); return 3 + (i >= 3 ? 1 : 0) + (i >= 5 ? 1 : 0); }
 var LIMITS = {
@@ -1376,6 +1377,8 @@ function save() { store("wx-chars", chars); store("wx-cur", curId); var c = char
 
 /* 마공: 천마신교의 공용 마공(s = 마공)과 문파 마공(효과가 "마공."으로 시작) */
 function isMagong(r) { return r.s === "마공" || /^마공\./.test(r.e || ""); }
+/* 마도문파의 마공: PC의 문파가 아니므로, 배우거나 마공서를 얻은 것만 익힌다. 배경 「마문반도」는 하나를 처음부터 */
+function isMado(r) { return r.g === "마도문파"; }
 /* 익힐 수 있는 마공 수: 입마한 PC는 심마 수만큼, 천마신교는 2 */
 function noSim(c) { return c.group === "천마신교" || c.group === "세외"; }
 function simOf(c) { return noSim(c) ? 0 : Math.max(0, Math.min(3, Number(c.sim) || 0)); }
@@ -1435,7 +1438,7 @@ function renderBuilder() {
     '<div class="field"><label for="b-status">상태</label><select id="b-status">' + STATUSES.map(function (v) { return "<option" + (v === c.status ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></div>" +
     (noSim(c) ? "" : '<div class="field"><label for="b-sim">심마</label><select id="b-sim">' + ["입마하지 않음", "심마 1", "심마 2", "심마 3"].map(function (t, i) { return '<option value="' + i + '"' + (i === simOf(c) ? " selected" : "") + ">" + t + "</option>"; }).join("") + "</select></div>") +
     "</div>" +
-    (simOf(c) ? '<p class="hint">입마한 PC예요. 익힌 무공 가운데 ' + simOf(c) + '개를 마공으로 골라요(자기 문파의 마공이나 천마신교의 마공). 하루에 ' + simOf(c) + '번, 실패한 판정을 마기 1을 쌓고 다시 굴려요. 자세한 것은 율령 "메인 › 입마".</p>' : "") +
+    (simOf(c) ? '<p class="hint">입마한 PC예요. 익힌 무공 가운데 ' + simOf(c) + '개를 마공으로 골라요(자기 문파의 마공이나 천마신교의 마공. 마도문파의 마공은 마공서를 얻었을 때만). 하루에 ' + simOf(c) + '번, 실패한 판정을 마기 1을 쌓고 다시 굴려요. 자세한 것은 율령 "메인 › 입마".</p>' : "") +
     '<div class="pt-row"><div class="pt-box">' + portraitHtml(c) + '</div><div class="pt-ctl"><span class="lbl">초상</span><label class="btn small" for="b-pt">그림 고르기</label><input type="file" id="b-pt" accept="image/*" class="vh">' +
     (c.portrait ? '<button class="btn small danger" type="button" id="b-ptdel">초상 지우기</button>' : "") + '<span class="hint">사진·그림 파일을 고르면 작게 줄여서 담아요.</span></div></div>' +
     '<p class="hint">' + esc(c.lv) + ": 특기 " + L.sk + " · 무공 " + L.mg + " · 배경 " + L.bg + " · 오의 " + L.og + " · 개조 점수 " + L.mod + (L.exp ? " · 필요 경험치 " + L.exp : "") + "</p></section>" +
@@ -1481,16 +1484,16 @@ function renderBuilder() {
     var rows = DATA.muk.filter(function (r) {
       if (r.n === BASIC_ATK) return false;
       if (lvIdx(r.lv) > lvIdx(c.lv) + (r.s === "무당파" && hasBgN(c, "등천주") ? 1 : 0) && c.mg.indexOf(r.n) < 0) return false;
-      if (isMagong(r) && !mgCap(c) && !c.other && c.mg.indexOf(r.n) < 0) return false;
-      if (!(isGeneral(r) || schoolMatch(r, c) || (r.s === "마공" && mgCap(c)) || c.other || c.mg.indexOf(r.n) >= 0)) return false;
+      if (isMagong(r) && !mgCap(c) && !(isMado(r) && hasBgN(c, "마문반도")) && !c.other && c.mg.indexOf(r.n) < 0) return false;
+      if (!(isGeneral(r) || schoolMatch(r, c) || (r.s === "마공" && mgCap(c)) || (isMado(r) && (mgCap(c) || hasBgN(c, "마문반도"))) || c.other || c.mg.indexOf(r.n) >= 0)) return false;
       return !t || (r.n + " " + r.e).toLowerCase().indexOf(t) >= 0;
     });
-    rows.sort(function (a, b) { return (c.mg.indexOf(b.n) >= 0) - (c.mg.indexOf(a.n) >= 0) || (schoolMatch(b, c) - schoolMatch(a, c)) || lvIdx(a.lv) - lvIdx(b.lv); });
+    rows.sort(function (a, b) { return (c.mg.indexOf(b.n) >= 0) - (c.mg.indexOf(a.n) >= 0) || (schoolMatch(b, c) - schoolMatch(a, c)) || (isMado(a) - isMado(b)) || lvIdx(a.lv) - lvIdx(b.lv); });
     var full = c.mg.length >= L.mg;
     $("#b-mg").innerHTML = rows.slice(0, 200).map(function (r) {
       var on = c.mg.indexOf(r.n) >= 0, off = !on && full;
       return '<label class="pick' + (off ? " off" : "") + '"><input type="checkbox" data-mg="' + esc(r.n) + '"' + (on ? " checked" : "") + (off ? " disabled" : "") + '><span><span class="nm">' + esc(r.n) + '</span> <span class="tag t-' + esc(r.t) + '">' + esc(r.t) + '</span> <span class="lv">' + esc(r.lv) + "</span></span>" +
-        '<span class="sub">' + (isGeneral(r) ? "범용" : esc(r.s)) + " · 간격 " + esc(r.r) + " · 코스트 " + esc(r.c) + (r.sk && r.sk !== "—" ? " · 《" + esc(r.sk) + "》" : "") + "<br>" + esc(r.e) + "</span></label>";
+        '<span class="sub">' + (isGeneral(r) ? "범용" : isMado(r) ? "마도문파 " + esc(r.s) + " (마공서)" : esc(r.s)) + " · 간격 " + esc(r.r) + " · 코스트 " + esc(r.c) + (r.sk && r.sk !== "—" ? " · 《" + esc(r.sk) + "》" : "") + "<br>" + esc(r.e) + "</span></label>";
     }).join("") || '<p class="hint" style="padding:12px">고를 수 있는 무공이 없어요. 문파와 경지를 확인하세요.</p>';
   }
   /* 배경 목록 */
@@ -1636,6 +1639,7 @@ function checks(c) {
   if (sN) add(mi.magic.length === sN, "입마: 심마 " + sN + " · 마공 " + mi.magic.length + "/" + sN + (mi.magic.length ? " (" + mi.magic.join(", ") + ")" : "") + " · 속삭임 하루 " + sN + "번");
   else if (mi.magic.length) add(mi.magic.length <= mCap, "마공 " + mi.magic.length + "/" + mCap + ": " + mi.magic.join(", ") + (mi.magic.length > mCap ? " (입마한 PC만 익힌다. 마기폭주를 버티는 중이라 잠깐 바뀐 것이면 GM과 확인)" : ""));
   if (mi.alien.length) add(false, "다른 문파의 마공: " + mi.alien.join(", ") + " (자기 문파의 마공이나 천마신교의 마공만 익힌다)");
+  if (mi.mado.length) add(true, "마도문파의 마공: " + mi.mado.join(", ") + (mi.free.length ? " (「마문반도」로 익힌 것: " + mi.free.join(", ") + ")" : "") + (mi.mado.length > mi.free.length ? " (그 집에서 배웠거나 마공서를 얻었는지 GM과 확인)" : ""));
   if (mi.secret.length) add(true, "비급 무공: " + mi.secret.join(", ") + " (그 비급을 얻었는지 GM과 확인)");
   if (mi.miss.length) add(false, "무공록에 없는 무공: " + mi.miss.join(", "));
   var badBg = c.bg.filter(function (n) { var r = find(DATA.bg, n); return !r.t || !(isGeneral(r) || schoolMatch(r, c)); });

@@ -549,12 +549,12 @@
   /* 던전 정리: 층 많은 순 → 구역 많은 순 → 난이도(나오는 에너미의 가장 높은 경지) 높은 순 */
   window.WX_DG_INFO = function (d) {
     var o = { f: 0, z: 0, lv: "", r: 99 }; if (!d || !d.floors) return o;
-    var names = (window.WX_EN_SEED || []).map(function (x) { return [x.n.replace(/\(.*$/, "").trim(), x.lv]; }).filter(function (p) { return p[0].length >= 3; });
+    var names = (window.WX_EN_SEED || []).map(function (x) { return [x.n.replace(/\(.*$/, "").trim(), x.lv]; }).filter(function (p) { return p[0].length >= 2; }).map(function (p) { return [new RegExp("(^|[\\s,.:])" + p[0].replace(/\s*틀$/, "") + "(?=[\\s(,×.]|$)"), p[1]]; });
     o.f = d.floors.length;
     d.floors.forEach(function (f) { o.z += f.zones.length; f.zones.forEach(function (z) {
       var t = (z.foes || "") + " " + (z.k === "보스" ? z.e || "" : "");
       SORT_LV.forEach(function (lv, i) { if (t.indexOf(lv) >= 0 && i < o.r) o.r = i; });
-      names.forEach(function (p) { if (p[0] && t.indexOf(p[0]) >= 0) { var i = SORT_LV.indexOf(p[1]); if (i >= 0 && i < o.r) o.r = i; } });
+      names.forEach(function (p) { if (p[0].test(t)) { var i = SORT_LV.indexOf(p[1]); if (i >= 0 && i < o.r) o.r = i; } });
     }); });
     o.lv = o.r < 99 ? SORT_LV[o.r] : ""; return o;
   };

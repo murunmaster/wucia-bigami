@@ -81,6 +81,12 @@
     return out;
   }
   function provMap(id) { return byId(ZD.maps, "r-" + id) || ZD.maps.filter(function (x) { return x.prov === id && x.slot === "outer"; })[0] || null; }
+  /* 한 성의 지율: 성 지도에 걸린 것에, 그 성에 속한 명승·문파 지도에만 걸린 것을 더한다 */
+  function yulsOfProv(id) {
+    var m = provMap(id), l = m ? yulsOfMap(m) : [], seen = {};
+    l.forEach(function (y) { seen[y.id] = 1; });
+    return l.concat((window.WX_JIYUL || []).filter(function (y) { return y.prov === id && !seen[y.id]; }));
+  }
   /* ── 땅의 얼굴 ── 기본은 마도천하(m- 그림). 율이 풀리면 그 땅이, 한 성의 율이 다 풀리면 온 성이 본디 얼굴로 돌아온다.
      풀린 율은 모두가 읽는 문서 하나(site/notices/items/wx-world)에 적힌다: { yul: { 율id: { t, a(풀린 뒤 한 줄) } } } */
   var WORLD = { yul: {}, view: "" };
@@ -141,7 +147,7 @@
     return '<article class="ycard' + (freed(y.id) ? " free" : "") + '" style="--jy:' + y.c + '"><h4><a href="#map-y-' + y.id + '">' + esc(y.n) + '</a><span class="han">' + esc(y.h) + '</span></h4><p class="ys">' + esc(y.s) + "</p>" + yulState(y) + yulRoot(y) + (y.l ? '<p class="yl">' + esc(y.l) + "</p>" : "") + '<p class="yb">' + esc(y.b) + '</p><p class="yr"><b>율</b> ' + esc(y.r) + "</p></article>";
   }
   function yulCards(m) {
-    var l = yulsOfMap(m); if (!l.length) return "";
+    var l = m.region && m.prov ? yulsOfProv(m.prov) : yulsOfMap(m); if (!l.length) return "";
     return '<div class="yset"><div class="lbl">이 땅의 지율 地律</div><div class="ygrid">' + l.map(yulCard).join("") + "</div></div>";
   }
   function bars(ids, x, y, w, h) {
@@ -207,7 +213,7 @@
       var cls = "zb" + (z.home ? " home" : "") + (z.out ? " out" : "") + (go ? " go" : "") + (z.dg ? " dg" : "") + (D ? " dk" : "");
       var attrs = z.out ? (go ? ' data-go="' + go + '" tabindex="0" role="link"' : "") : ' data-zm="' + esc(m.id) + '" data-zid="' + z.id + '" tabindex="0" role="button"';
       return '<g class="' + cls + (z.out ? "" : " pick") + '" transform="translate(' + c[0] + " " + c[1] + ')"' + attrs + "><title>" + esc(z.n + (z.e ? " — " + z.e : "")) + '</title><rect class="hit" x="-64" y="-74" width="128" height="' + (z.out ? 98 : 112) + '"/><ellipse class="ring" cx="0" cy="-4" rx="' + w * .5 + '" ry="' + w * .13 + '"/>' +
-        pic(k, 0, 0, w) + ribbon(z.n, 3, 13, { jy: z.jy, cls: (z.home ? "home" : "") + (z.out ? " out" : "") + (z.dg ? " dg" : "") }) + (z.out ? "" : '<text class="t" y="34">' + esc(z.dg ? "던전 · " + z.dg : z.t) + "</text>") + "</g>";
+        pic(k, 0, 0, w) + ribbon(z.n, 3, 13, { jy: z.jy, cls: (z.home ? "home" : "") + (z.out ? " out" : "") + (z.dg ? " dg" : "") }) + (z.out ? "" : '<text class="t" y="34">' + esc(z.dg ? (z.id === "sd" ? "성도 · " : "") + "던전 · " + z.dg : z.t) + "</text>") + "</g>";
     }).join("");
     return '<svg class="zmap board-' + bd + (MD ? " dk" : "") + '" viewBox="0 0 ' + W + " " + H + '" style="max-width:' + W + 'px;min-width:' + Math.min(W, Math.max(520, (mc + 1) * 112)) + 'px" role="img" aria-label="' + esc(m.name + " 구역도") + '"><defs><marker id="' + mk + '" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path class="zah" d="M0 0L10 5L0 10L3 5z"/></marker></defs>' +
       '<image class="bg" href="art/b-' + bd + '.webp" x="0" y="0" width="' + W + '" height="' + H + '" preserveAspectRatio="xMidYMid slice"/><rect class="night" x="0" y="0" width="' + W + '" height="' + H + '"/>' +
@@ -426,7 +432,7 @@
     img: function (k, cls) { return ART[k] ? '<img class="' + (cls || "lmpic") + '" src="' + url(k) + '" alt="" loading="lazy" decoding="async">' : ""; },
     yul: yulOf,
     provMap: provMap,
-    yulsOfProv: function (id) { var m = provMap(id); return m ? yulsOfMap(m) : []; },
+    yulsOfProv: yulsOfProv,
     yulMaps: function (id) { return ZD.maps.filter(function (m) { return m.zones.some(function (z) { return (z.jy || []).indexOf(id) >= 0; }); }); },
     moodOf: function (id) { var m = provMap(id); return m && m.mood || ""; },
     yulCard: yulCard,
