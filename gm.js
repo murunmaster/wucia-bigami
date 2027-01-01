@@ -185,7 +185,7 @@
     var A = window.WX_GIBO_ADD; if (giboSeedDone || !A || !DB) return; giboSeedDone = true;
     var mk = "wx-gibo-add-" + KEY, done = {};
     try { done = JSON.parse(localStorage.getItem(mk) || "{}"); } catch (x) { }
-    var col = DB.collection(COL_G), n0 = 0;
+    var col = DB.collection(COL_G), n0 = 0, n1 = 0;
     (A.add || []).forEach(function (a) {
       if (done[a.id]) return; done[a.id] = 1;
       if (GM.gibo.some(function (g) { return g.id === a.id || g.n === a.n; })) return;
@@ -194,9 +194,13 @@
     (A.memo || []).forEach(function (m) {
       GM.gibo.forEach(function (g) { if (g.n === m.n && String(g.memo || "").indexOf(m.key) < 0) { col.doc(g.id).update({ memo: ((g.memo || "") + " " + m.add).trim() }).catch(function () { }); } });
     });
-    /* 지운 기보: id와 이름이 모두 같은 것만 지운다 */
+    /* 지운 기보: id와 이름이 모두 같은 것만, 원본을 gmbak에 옮겨 적은 뒤에 지운다 */
     (A.del || []).forEach(function (m) {
-      GM.gibo.forEach(function (g) { if (g.id === m.id && g.n === m.n) { col.doc(g.id).delete().catch(function () { }); } });
+      GM.gibo.forEach(function (g) { if (g.id === m.id && g.n === m.n) { DB.collection("gmbak").doc("cut-" + g.id).set(g).then(function () { return col.doc(g.id).delete(); }).catch(function () { }); } });
+    });
+    /* 고쳐 쓴 기보: id와 이름이 같고 판 번호(dv)가 낮은 것만 한 번 덮는다. 그 뒤에 서고에서 손본 것은 건드리지 않는다 */
+    (A.put || []).forEach(function (m) {
+      GM.gibo.forEach(function (g) { if (g.id === m.id && g.n === m.n && (g.dv || 0) < m.set.dv) { col.doc(g.id).update(m.set).catch(function () { }); n1++; } });
     });
     /* 글 고치기: 필드에 옛 문구가 남아 있으면 새 문구로 바꾼다 */
     (A.fix || []).forEach(function (m) {
@@ -204,6 +208,7 @@
     });
     try { localStorage.setItem(mk, JSON.stringify(done)); } catch (x) { }
     if (n0 && window.toast) toast("기보 " + n0 + "개를 서고에 넣었어요");
+    if (n1 && window.toast) toast("기보 " + n1 + "개의 글을 새로 고쳤어요");
   }
   /* 비밀번호를 확인하고 연다. 저장소에 기보가 하나라도 있으면 맞는 비밀번호다 */
   function tryKey(db, key) {
