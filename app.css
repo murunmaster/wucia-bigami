@@ -995,6 +995,7 @@ textarea.grow { field-sizing: content; min-height: 4.5em; max-height: 75vh; }
 .ycard .yk, .ybox .yk { font-size: .88rem; line-height: 1.5; }
 .ykind { display: inline-block; margin-right: 7px; padding: 0 7px; border: 1px solid color-mix(in srgb, var(--jy) 70%, var(--ink)); border-radius: 3px; font-family: var(--f-ui); font-size: .74rem; line-height: 1.6; color: var(--ink); white-space: nowrap; }
 .yl { color: var(--ink-soft); }
+.yl, .yb { white-space: pre-line; }
 .ycard .yl, .ybox .yl { padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
 .ykinds { display: flex; flex-wrap: wrap; gap: 6px; }
 .ykinds .chip:not([aria-pressed="true"]) { color: var(--ink); }
