@@ -1614,7 +1614,7 @@ function modBalance(o, L) {
   var ok = s <= w + L.mod;
   return '<span class="quota ' + (ok ? "full" : "over") + '">강점 ' + s + " · 약점 " + w + (L.mod ? " · 개조 점수 " + L.mod : "") + (ok ? "" : " — 약점이 부족해요") + "</span>";
 }
-function find(list, n) { var r = list.filter(function (x) { return x.n === n; })[0]; if (!r && window.WX_RENAME && WX_RENAME[n]) { var n2 = WX_RENAME[n]; r = list.filter(function (x) { return x.n === n2; })[0]; } return r || { n: n, e: "(시트에서 찾을 수 없음)" }; }
+function find(list, n) { var r = list.filter(function (x) { return x.n === n; })[0]; if (!r && window.WX_RENAME && WX_RENAME[n]) { var n2 = WX_RENAME[n]; r = list.filter(function (x) { return x.n === n2; })[0]; } return r || { n: n, e: window.WX_MUK_GONE && WX_MUK_GONE[n] ? "(지운 무공. 같은 경지의 다른 무공으로 바꾼다)" : "(시트에서 찾을 수 없음)" }; }
 
 function checks(c) {
   var L = limOf(c), g = grpOf(c.group, c.school), out = [];

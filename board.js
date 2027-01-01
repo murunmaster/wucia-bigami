@@ -80,7 +80,7 @@
     if (t.c) (t.c.mg || []).forEach(function (n) { var r = A().find(n); if (r && r.n) out.push(r); });
     return out;
   }
-  /* 개방 취기: 취권을 익힌 말은 기세 칸을 취기로 쓴다(최대 3). 팔선 주사위·비틀거림·털어 내기·신걸아불사공을 판이 챙긴다 */
+  /* 개방 취기: 취권을 익힌 말은 기세 칸을 취기로 쓴다(최대 3). 비틀거림·털어 내기·신걸아불사공을 판이 챙긴다 */
   function hasBg(t, n) { return !!(t && t.c && (t.c.bg || []).some(function (x) { return String(x).indexOf(n) === 0; })); }
   function quick(t) { return (hasBg(t, "쾌수") && !toks().some(function (k) { return alive(k) && k.id !== t.id && k.g === t.g && hasBg(k, "쾌수"); })) || (hasBg(t, "발도술") && R.round === 1); }
   function knows(t, n) { return !!(t && t.c && (t.c.mg || []).some(function (x) { return String(x).indexOf(n) === 0; })); }
@@ -88,8 +88,6 @@
   function ksName(t) { return drunk(t) ? "취기" : "기세"; }
   function dreaming(t) { return !!t.dream && R.round - t.dream <= 1; }
   function stagger(t) { return drunk(t) && (t.ks || 0) >= 3 && !knows(t, "주중선") && !dreaming(t); }
-  var PALSUN = ["철괴리: 대상은 다음 라운드 종료까지 이동할 수 없다", "한종리: 대상을 자신에게서 먼 쪽으로 2칸 밀어낸다", "장과로: 공격 뒤 자신이 빈 칸을 따라 2칸까지 옮긴다(빗나가도)", "여동빈: 대미지 +1", "하선고: 다음 라운드 종료까지 자신의 회피 판정 1번에 유리점 1(빗나가도)", "조국구: 대상은 다음 라운드 종료까지 회피 판정에 불리점 1"];
-  function rollPalsun(n, how) { var rs = [], i; for (i = 0; i < n; i++) rs.push(d6()); return "팔선 주사위 [" + rs.join(",") + "] " + how + " — " + rs.filter(function (v, k) { return rs.indexOf(v) === k; }).sort().map(function (v) { return v + " " + PALSUN[v - 1]; }).join(" / "); }
   /* 신걸아불사공: 생명력이 0이 되었을 때 취기가 3이면 취기를 모두 쓰고 생명력 1로 일어선다(전투당 1번) */
   function bulsa(t, o, u) {
     var left = o.life ? o.life.filter(Boolean).length + (o.ex || 0) : (o.hp || 0);
@@ -189,7 +187,7 @@
     if (r.t === "보조" && has(t, "빙결") && !FREE) { toast("빙결된 동안은 보조 무공을 쓸 수 없어요"); return; }
     if (t.stun) { toast("주화입마라 이번 라운드에는 판정할 수 없어요"); return; }
     var sk = r.sk && r.sk !== "—" ? r.sk : "", g = grid(), cover = targets.length === 1 && /사격전/.test(r.e || "") && g[targets[0].y][targets[0].x] === "c";
-    var ks0 = t.ks || 0, ksN = ks0, dmx = 0, dmsg = "", stg = r.t === "공격" && stagger(t), nm = bare(r.n), re = r.e || "";
+    var ks0 = t.ks || 0, ksN = ks0, dmx = 0, drAdv = 0, dmsg = "", stg = r.t === "공격" && stagger(t), nm = bare(r.n), re = r.e || "";
     var smU = {};
     if (knows(t, "신칼") && /^거리\./.test(re)) { /* 해동 굿거리: 바로 앞 거리와 다르면 이번 라운드 신명, 직전 라운드에도 신명이었으면 신내림 */
       var big = nm === "대동굿";
@@ -201,20 +199,19 @@
       } else dmsg += " · 같은 거리라 신이 오르지 않는다";
     }
     if (drunk(t)) {
-      if (nm === "팔선과해") { if (ks0) { ksN = 0; dmsg += " · 취기 " + ks0 + " 모두 → " + rollPalsun(ks0, "(나온 효과를 모두 받는다, 같은 눈은 한 번)"); } }
-      else if (/팔선 주사위/.test(re) && r.t === "공격") { if (ks0) { ksN = ks0 - 1; dmsg += " · 취기 1 → " + rollPalsun(1 + (/화경|현경/.test(t.c.lv || "") ? 1 : 0) + (ks0 >= 3 && knows(t, "주중선") ? 1 : 0) + (dreaming(t) ? 1 : 0), dreaming(t) ? "(둘을 고른다)" : "(하나를 고른다)"); } }
+      if (nm === "취권") { if (ks0) { ksN = ks0 - 1; drAdv = 1; dmsg += " · 취기 1 씀(유리점 1" + (/화경|현경/.test(t.c.lv || "") ? ", 대상은 회피 판정에 불리점 1" : "") + ")"; } }
       else if (/취기를 모두 (털어 낸다|털어 내고|쓴다|쓰고)/.test(re) && r.t !== "장비") {
         ksN = 0;
-        if (ks0) { var cap = /털어 낸 취기마다 대미지 \+1\(최대 \+(\d)\)/.exec(re); if (cap) dmx = Math.min(+cap[1], ks0); else if (/(털어 낸 취기가 있으면|털어 내고) 대미지 \+1/.test(re)) dmx = 1; dmsg += " · 취기 " + ks0 + " 털어 냄" + (dmx ? "(대미지 +" + dmx + ")" : ""); }
+        if (ks0) { var cap = /털어 낸 취기마다 대미지 \+1\(최대 \+(\d)\)/.exec(re); if (cap) dmx = Math.min(+cap[1], ks0); else if (/2 이상 털어 냈으면 대미지 \+1/.test(re)) dmx = ks0 >= 2 ? 1 : 0; else if (/(털어 낸 취기가 있으면|털어 내고) 대미지 \+1/.test(re)) dmx = 1; dmsg += " · 취기 " + ks0 + " 털어 냄" + (dmx ? "(대미지 +" + dmx + ")" : ""); }
       }
       else if (nm === "호로주") { ksN = Math.min(3, ks0 + 1); dmsg += " · 취기 " + ksN; }
-      else if (nm === "취생몽사") { ksN = 3; dmsg += " · 취기 3. 다음 라운드 종료까지 비틀거리지 않고 팔선 주사위를 1개 더 굴려 둘을 고른다"; }
+      else if (nm === "취생몽사") { ksN = 3; dmsg += " · 취기 3. 다음 라운드 종료까지 비틀거리지 않고 주는 접근전 대미지 +1(라운드에 1번)"; }
       else if (nm === "홍점어륙") { if (ks0) { ksN = ks0 - 1; dmsg += " · 취기 1 씀('자리 옮기기'로 2칸, 적이 선 칸을 건너뛸 수 있다)"; } }
       else if (nm === "혹약재연") { var want = window.prompt ? parseInt(window.prompt("취기를 몇으로 할까요? (0~3)", String(ks0)), 10) : ks0; if (!(want >= 0 && want <= 3)) want = ks0; ksN = want; dmsg += " · 취기 " + ks0 + " → " + ksN; }
       else if (nm === "신룡파미") { ksN = Math.min(3, ks0 + 1); dmsg += " · 취기 " + ksN + (ks0 >= 3 ? " (취기 3이었으니 대미지 +1)" : ""); }
     }
     var chAdv = chain && t.ch.k >= 1 ? t.ch.adv : 0, sbT = r.t === "공격" && targets.length === 1 && sbOn(targets[0]) ? -2 : 0, sbMe = r.t === "공격" && sbOn(t) && !t.sb.used;
-    var j = sk || t.tv ? judge(TN(t, sk), pre ? 0 : stunLine(t), !t.c, 0, (cover ? -1 : 0) + (stg ? -1 : 0) + chAdv + sbT + (r.t === "공격" && escOf(t) >= 2 ? 1 : 0) + sjgAdv(t), t) : { ok: true, txt: "" };
+    var j = sk || t.tv ? judge(TN(t, sk), pre ? 0 : stunLine(t), !t.c, 0, (cover ? -1 : 0) + (stg ? -1 : 0) + drAdv + chAdv + sbT + (r.t === "공격" && escOf(t) >= 2 ? 1 : 0) + sjgAdv(t), t) : { ok: true, txt: "" };
     var dm = r.t === "공격" ? dmgOf(r, j.sp) : null, u = U(t.id, { used: (t.used || 0) + (FREE || pre ? 0 : cost) }), pd = (R.pd || []).slice();
     if (dm && dmx && dm.ty !== "집단전") dm = { ty: dm.ty, n: dm.n + dmx };
     if (dm && sbMe && dm.ty !== "집단전") { dm = { ty: dm.ty, n: dm.n + t.sb.dm }; u["tk." + t.id + ".sb.used"] = true; dmsg += " · 신법: 대상 회피 불리점 1, 대미지 +" + t.sb.dm; }

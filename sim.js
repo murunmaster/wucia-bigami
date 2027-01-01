@@ -62,7 +62,7 @@
     "noatk nosup noougi noequip noatkfld noatkme taunt stun area as lvr uses postmv premv selfhurt pay evsk evbest evself evfld noevadv pierce aline centerdm sixv onlyzone adjbefore " +
     "redirect dodge reflect reflectadj absorb exp vuln vulnr mark hdme immob mvcap powcap powlt dispel splash splashall again passst traitor debt debtdm debtback curse burn noheal nohide hide unhide posthide keephide lurk seehidden " +
     "execute finish kill water zone immovable nostun endure nodeath lastround immune immunest thorns thornsd thornsmiss aura stunatk stunev lostok altsk setsk hdmulti forcereev bank nomvdebuff nopull ignoreg stpick twoatk " +
-    "burst mk mkclr mkpop mkdm mkadj smkdm zmk zmkfoe seen hurttraitor starttraitor hurtmk smkhit starthide rage steal evmk startmk noburst predict predwide predall unyoka bloodpay bloodhit supmk allyhurtmk mvmk needmv zmkhurt zally palsun palsunplus endmk geori seenall smset powhi mkuse smkv keepmk nomk mkplus extra hit crit tfum evbeat evtwice blur negc negall sanct yoka fury both drunk rainbow first endst stackdm selfpowcap setterr onev chillup graze noevb asatk ahd cover takeover survive powmin powmax powmono dashr1 noatkr1 startst faura cev sev splashev markha markea takest stdm hits retreat copy noselfst dmcap only nolos onebonus multibonus pushmk unbind offeq offsup suck echo lostpen stealor swear powup powdown feign borrow borroweq laterst advsk evdm assist unarm seehid approachhit guardmv killpay dropzone purge reflect2 premv2 drOnce markd noeqdr quick iaido openpow lastpow peek bloodadv regen barefoot keepdo antidote nopose redecl rheal nextlife sealed missmk bothstdm ").split(/\s+/);
+    "burst mk mkclr mkpop mkdm mkadj smkdm zmk zmkfoe seen hurttraitor starttraitor hurtmk smkhit starthide rage steal evmk startmk noburst predict predwide predall unyoka bloodpay bloodhit supmk allyhurtmk mvmk needmv zmkhurt zally  endmk geori seenall smset powhi mkuse smkv keepmk nomk mkplus extra hit crit tfum evbeat evtwice blur negc negall sanct yoka fury both drunk rainbow first endst stackdm selfpowcap setterr onev chillup graze noevb asatk ahd cover takeover survive powmin powmax powmono dashr1 noatkr1 startst faura cev sev splashev markha markea takest stdm hits retreat copy noselfst dmcap only nolos onebonus multibonus pushmk unbind offeq offsup suck echo lostpen stealor swear powup powdown feign borrow borroweq laterst advsk evdm assist unarm seehid approachhit guardmv killpay dropzone purge reflect2 premv2 drOnce markd noeqdr quick iaido openpow lastpow peek bloodadv regen barefoot keepdo antidote nopose redecl rheal nextlife sealed missmk bothstdm ").split(/\s+/);
   var IMPLS = {}; IMPL.forEach(function (k) { if (k) IMPLS[k] = 1; });
   function fxGaps(name) {
     var o = compile(name), miss = {};
@@ -480,7 +480,7 @@
 
   /* ── 버프·상태이상 ── */
   var POS_KEYS = { powhi: 1, predall: 1, rage: 1, ha: 1, ea: 1, dm: 1, dr: 1, hd: 1, cl: 1, mv: 1, all: 1, r: 1, immovable: 1, immunest: 1, nostun: 1, sanct: 1, blur: 1, negc: 1, negall: 1, yoka: 1, fury: 1, both: 1, graze: 1, lostok: 1, twoatk: 1, nomvdebuff: 1, first: 1 };
-  var BUFF_KEYS = "markd markha markea advsk drOnce palsunplus ha ea ed hd dm dr r cl mv all cure fum cost exp vuln vulnr mark hdme immob mvcap noatk nosup noougi noequip noatkfld noatkme taunt sanct blur negc negall immunest immovable nostun lostok yoka fury both graze noevb nomvdebuff first endst nohide noheal powcap drunk twoatk curse keepmk rage nowater predall powhi sealed".split(" ");
+  var BUFF_KEYS = "markd markha markea advsk drOnce ha ea ed hd dm dr r cl mv all cure fum cost exp vuln vulnr mark hdme immob mvcap noatk nosup noougi noequip noatkfld noatkme taunt sanct blur negc negall immunest immovable nostun lostok yoka fury both graze noevb nomvdebuff first endst nohide noheal powcap drunk twoatk curse keepmk rage nowater predall powhi sealed".split(" ");
   var BUFFS = {}; BUFF_KEYS.forEach(function (k) { BUFFS[k] = 1; });
   var DEFER = { ha: 1, ea: 1, ed: 1, hd: 1, dm: 1, dr: 1, cl: 1, mv: 1, all: 1 }; /* 수치 버프의 @조건은 쓸 때 따진다 */
   B.addBuff = function (t, e, owner, dflt) {
@@ -1053,30 +1053,6 @@
     a._sk = sk;
     /* X 절의 자기 효과(쓸 때) */
     a.cl.filter(function (cl) { return cl.trig === "X" && self.clOk(f, cl, tgts[0], a); }).forEach(function (cl) { cl.effs.forEach(function (e) { if (e.who === "self") self.applyEff(e, f, f, { atk: a }, 1); if (e.key === "selfhurt" || e.key === "pay") self.applyEff(e, f, f, { atk: a }); }); });
-    /* 개방 팔선 주사위: 취기를 쓰고 1D6을 굴려 신선 효과를 고른다(AI는 4>6>1>5>2>3) */
-    a._ps3 = false;
-    var psE = this.clauseEffs(a.cl.filter(function (cl) { return cl.trig === "X" && self.clOk(f, cl, tgts[0], a); }), "palsun")[0];
-    if (psE) {
-      var psHave = f.mk["취기"] || 0, psN = 0, psAll = psE.arg === "all";
-      if (psAll) { psN = psHave; delete f.mk["취기"]; }
-      else if (psHave > 0) { psN = 1 + (/화경|현경/.test((f.c && f.c.lv) || "") ? 1 : 0) + (hasBuff(f, "palsunplus") ? 1 : 0) + (psHave >= 3 && f.passive.some(function (cl) { return cl.effs.some(function (e) { return e.key === "palsunplus"; }); }) ? 1 : 0); if (psHave > 1) f.mk["취기"] = psHave - 1; else delete f.mk["취기"]; }
-      if (psN) {
-        var psR = []; for (var pi = 0; pi < psN; pi++) psR.push(d6());
-        var psU = psR.filter(function (v, i2) { return psR.indexOf(v) === i2; }), psPref = [4, 6, 1, 5, 2, 3];
-        var psTake = psAll ? psU : psPref.filter(function (v) { return psU.indexOf(v) >= 0; }).slice(0, hasBuff(f, "palsunplus") ? 2 : 1);
-        var PSN = { 1: "철괴리", 2: "한종리", 3: "장과로", 4: "여동빈", 5: "하선고", 6: "조국구" }, psCl = { id: "palsun", effs: [], conds: [] };
-        psTake.forEach(function (v) {
-          if (v === 4) psCl.effs.push({ key: "dm", v: 1 });
-          if (v === 1) psCl.effs.push({ key: "hit", arg: "immob~2" });
-          if (v === 2) psCl.effs.push({ key: "hit", arg: "push2" });
-          if (v === 6) psCl.effs.push({ key: "hit", arg: "ea-1~2#1" });
-          if (v === 5) f.buffs.push({ key: "ea", v: 1, left: 2, uses: 1 });
-          if (v === 3) a._ps3 = true;
-        });
-        extraCl = extraCl.concat([psCl]);
-        this.say(f.name + " — 팔선 주사위 [" + psR.join(",") + "] → " + psTake.map(function (v) { return PSN[v]; }).join("·"), "dim");
-      }
-    }
     var tn0 = tgts[0];
     /* 표적이 된 쪽의 대응(E 중 명중 전에 쓰는 것) */
     var live = [];
@@ -1184,7 +1160,6 @@
     });
     /* 공격이 끝난 뒤 */
     if (this.hasEff(a.cl, "posthide") && !this.adjFoes(f).length) { f.hidden = 2; this.say(f.name + " 은신", "dim"); }
-    if (a._ps3 && !f.ctrl && alive(f)) this.stepAway(f, 2); /* 팔선 장과로 */
     var pm = this.clauseEffs(a.cl.filter(function (c) { return c.trig === "X"; }), "postmv")[0]; if (pm && !f.ctrl) this.stepAway(f, pm.v || 1);
   };
   B.markAtk = function (f, a) {
@@ -1612,7 +1587,7 @@
       if (!alive(f)) return;
       if (f.st["한기"] && !f.flags.nocold && d6() >= 5) { self.say(f.name + " — 한기", "hit"); self.hurt(f, "사격전", 1, null); }
       if (f.st["단장독"] && d6() <= 2) { self.say(f.name + " — 단장독", "hit"); self.hurt(f, "사격전", 1, null); }
-      if (f.burn && f.burn <= self.round) { f.burn = 0; self.say(f.name + " — 붉은 불꽃", "hit"); self.hurt(f, "사격전", 1, null); }
+      if (f.burn && f.burn <= self.round) { f.burn = 0; self.say(f.name + " — 붙은 불이 탄다", "hit"); self.hurt(f, "사격전", 1, null, { noreduce: true }); }
       if (!alive(f)) return;
       if (f.flags.regen && alive(f) && d6() === 6) { self.say(f.name + " — 혈공재생", "ok"); self.heal(f, 1); }
       if (self.terrain === "극지" && !self.flag(f, "noterr") && !f.flags.nocold && d6() >= (f.flags.barefoot ? 4 : 5)) { self.say(f.name + " — 극지의 추위", "hit"); self.hurt(f, "사격전", 1, null); }
