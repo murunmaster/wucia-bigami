@@ -23,7 +23,7 @@
     if (p.lore && window.WX_LORE) { Object.keys(p.lore).forEach(function (k) { WX_LORE[k] = p.lore[k]; }); if (window.WX_LOREKIT && WX_LOREKIT.rerender) WX_LOREKIT.rerender(); }
     window.WX_DG_SEED = p.dg || {}; if (window.WX_DG && WX_DG.load) WX_DG.load(window.WX_DG_SEED);
     window.WX_EN_SEED = p.en || []; if (window.WX_ENEMY && WX_ENEMY.load) WX_ENEMY.load(window.WX_EN_SEED);
-    window.WX_NPC_ADD = p.npc; window.WX_GIBO_ADD = p.gibo; window.WX_GIBO_D = p.gibod; window.WX_GIBO_DV = p.gibodv; WIPE = [].concat(p.wipe || [], p.wipes || []); window.WX_GM_WORLD = p.world || [];
+    window.WX_NPC_ADD = p.npc; window.WX_GIBO_ADD = p.gibo; window.WX_GIBO_D = p.gibod; window.WX_GIBO_DV = p.gibodv; WIPE = [].concat(p.wipe || [], p.wipes || []); window.WX_GM_WORLD = p.world || []; window.WX_YULGM = p.yulgm || {}; if (window.mapReface) mapReface();
     if (DB) { if (GM.giboReady) { migrateGiboD(); addSeedGibo(); } if (GM.npcReady) addSeedNpcs(); if (window.WX_DG) WX_DG.sync(dgCtx()); runWipe(); }
     if (onGm()) window.renderGM();
   }

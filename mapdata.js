@@ -33,15 +33,15 @@ window.WX_MAP = {
     { id: "beijing", name: "북경(순천부)", han: "北京·順天府", prov: "bukjikrye", at: [116.40, 39.90], kind: "고도", desc: "원의 대도, 명·청의 수도. 황궁 자금성이 있다." },
     /* 문파와 이어진 곳 */
     { id: "kunlun", name: "곤륜산", han: "崑崙山", prov: "tagam", at: [94.10, 35.60], kind: "산", desc: "서쪽 끝 하늘에 닿는 산줄기. 신선이 사는 곳으로 전해 온다." },
-    { id: "bogda", name: "보거다봉·천지", han: "博格達峰·天池", prov: "cheonsan", at: [88.20, 43.85], kind: "산", desc: "천산 동부의 높은 봉우리와 그 아래 산정 호수." },
+    { id: "bogda", name: "박격달봉·천지", han: "博格達峰·天池", prov: "cheonsan", at: [88.20, 43.85], kind: "산", desc: "천산 동부의 높은 봉우리와 그 아래 산정 호수." },
     { id: "xingxing", name: "성성협", han: "星星峽", prov: "cheonsan", at: [95.15, 41.79], kind: "관문", desc: "감숙에서 신강으로 넘어가는 좁은 골짜기. 동쪽에서 천산으로 드는 길목이다." },
-    { id: "huoyan", name: "화염산", han: "火焰山", prov: "cheonsan", at: [89.55, 42.92], kind: "산", desc: "투루판 분지의 붉은 사암 산줄기. 한여름 열기에 산이 타오르는 듯 보인다." },
-    { id: "kuqa", name: "쿠처(구자)", han: "龜茲", prov: "cheonsan", at: [82.96, 41.72], kind: "도시", desc: "천산 남쪽 기슭의 오아시스 왕국 구자가 있던 곳. 비단길 북도의 요지다." },
-    { id: "tomur", name: "토무르봉", han: "托木爾峰", prov: "cheonsan", at: [80.13, 42.04], kind: "산", desc: "천산에서 가장 높은 봉우리. 서쪽 끝에 빙하를 거느리고 선다." },
+    { id: "huoyan", name: "화염산", han: "火焰山", prov: "cheonsan", at: [89.55, 42.92], kind: "산", desc: "토로번 분지의 붉은 사암 산줄기. 한여름 열기에 산이 타오르는 듯 보인다." },
+    { id: "kuqa", name: "구자", han: "龜茲", prov: "cheonsan", at: [82.96, 41.72], kind: "도시", desc: "천산 남쪽 기슭의 물가의 왕국 구자가 있던 곳. 비단길 북도의 요지다." },
+    { id: "tomur", name: "탁목이봉", han: "托木爾峰", prov: "cheonsan", at: [80.13, 42.04], kind: "산", desc: "천산에서 가장 높은 봉우리. 서쪽 끝에 빙하를 거느리고 선다." },
     { id: "leigong", name: "뇌공산", han: "雷公山", prov: "guizhou", at: [108.20, 26.38], kind: "산", desc: "귀주 동남 묘령산맥의 주봉. 원시림과 안개가 짙은 묘족의 땅이다." },
     { id: "longzhong", name: "융중", han: "隆中", prov: "hoguang", at: [112.03, 32.02], kind: "명승", desc: "양양 서쪽의 산골. 제갈량이 유비를 만나기 전 밭을 갈며 지낸 곳이다." },
     { id: "yueyang", name: "악양", han: "岳陽", prov: "hoguang", at: [113.13, 29.37], kind: "도시", desc: "동정호 입구의 도시. 호수를 굽어보는 악양루가 있다." },
-    { id: "potala", name: "포탈라궁", han: "布達拉宮", prov: "osajang", at: [91.12, 29.66], kind: "명승", desc: "납살 홍산 위에 선 궁전. 달라이 라마가 머무는 곳이다." },
+    { id: "potala", name: "포달랍궁", han: "布達拉宮", prov: "osajang", at: [91.12, 29.66], kind: "명승", desc: "납살 홍산 위에 선 궁전. 큰스님이 머무는 곳이다." },
     { id: "hefei", name: "합비", han: "合肥", prov: "namjikrye", at: [117.27, 31.86], kind: "도시", desc: "여주부의 치소. 장강과 회하 사이, 소호 북쪽 물가에 자리한 고을이다." },
     { id: "chengdu", name: "성도부", han: "成都府", prov: "sichuan", at: [104.07, 30.57], kind: "도시", desc: "사천의 성도. 촉 땅 분지 한가운데의 큰 고을로 비단과 차가 모인다." },
     { id: "zhending", name: "진정부", han: "眞定府", prov: "bukjikrye", at: [114.57, 38.15], kind: "도시", desc: "북경 남쪽 관도의 큰 고을. 서쪽 획록현에 석가장이라는 작은 마을이 딸려 있다." },
@@ -53,8 +53,8 @@ window.WX_MAP = {
     { id: "shanhai", name: "산해관", han: "山海關", prov: "bukjikrye", at: [119.75, 40.0], kind: "관문", desc: "장성의 동쪽 끝 관문. 산과 바다 사이 좁은 길을 막고 요동으로 가는 길을 지킨다." },
     { id: "suzhou", name: "소주", han: "蘇州", prov: "namjikrye", at: [120.62, 31.3], kind: "도시", desc: "운하가 집 사이로 흐르는 강남의 도시. 비단과 원림으로 이름났다." },
     { id: "haedong", name: "해동(조선)", han: "海東", prov: "", at: [126.98, 37.57], kind: "세외", desc: "압록강 건너 조선. 도성 한양을 두고, 의주에서 요동을 거쳐 북경으로 조천 사신을 보낸다." },
-    { id: "karakorum", name: "화림(카라코룸)", han: "和林", prov: "", at: [102.83, 47.20], kind: "세외", desc: "옛 원의 도읍. 원이 대도를 잃은 뒤 북원의 칸이 막사를 친 곳." },
-    { id: "baikal", name: "바이칼호", han: "貝加爾湖", prov: "", at: [108.00, 53.50], kind: "호수", desc: "북쪽 끝 초승달 모양의 깊은 호수. 겨울이면 두껍게 얼어붙는다." }
+    { id: "karakorum", name: "화림", han: "和林", prov: "", at: [102.83, 47.20], kind: "세외", desc: "옛 원의 도읍. 원이 대도를 잃은 뒤 북원의 칸이 막사를 친 곳." },
+    { id: "baikal", name: "북해", han: "北海", prov: "", at: [108.00, 53.50], kind: "호수", desc: "북쪽 끝 초승달 모양의 깊은 호수. 겨울이면 두껍게 얼어붙는다." }
   ],
 
   /* 문파 표시 — 『문파 소재지』 문서 기준. group 이름은 문파 계열 */
@@ -73,18 +73,18 @@ window.WX_MAP = {
     { id: "geumui", name: "금의위/동창", group: "정사지간", at: [116.40, 39.90], where: "북직례 순천부(북경)", place: "beijing" },
     { id: "paegeom", name: "패검종", group: "사도오천", at: [108.94, 34.34], where: "섬서 서안부 장안", place: "xian" },
     { id: "amya", name: "암야전", group: "사도오천", at: [108.20, 26.38], where: "귀주 뇌공산", place: "leigong" },
-    { id: "gyoju", name: "교주궁", group: "천마신교", at: [88.20, 43.85], where: "천산 보거다봉 아래 천지", place: "bogda" },
-    { id: "byeongma", name: "병마령", group: "천마신교", at: [95.15, 41.79], where: "하미위 성성협", place: "xingxing" },
+    { id: "gyoju", name: "교주궁", group: "천마신교", at: [88.20, 43.85], where: "천산 박격달봉 아래 천지", place: "bogda" },
+    { id: "byeongma", name: "병마령", group: "천마신교", at: [95.15, 41.79], where: "합밀위 성성협", place: "xingxing" },
     { id: "yowang", name: "요왕장", group: "천마신교", at: [89.55, 42.92], where: "토로번 화염산", place: "huoyan" },
-    { id: "biyeon", name: "비연각", group: "천마신교", at: [82.96, 41.72], where: "천산 남로 쿠처", place: "kuqa" },
-    { id: "hyeol", name: "혈교", group: "천마신교", at: [80.40, 41.60], where: "천산 서쪽 끝, 토무르봉 남쪽", place: "tomur" },
-    { id: "bukhae", name: "북해빙궁", group: "세외", at: [108.00, 53.50], where: "바이칼호", place: "baikal" },
+    { id: "biyeon", name: "비연각", group: "천마신교", at: [82.96, 41.72], where: "천산 남로 구자", place: "kuqa" },
+    { id: "hyeol", name: "혈교", group: "천마신교", at: [80.40, 41.60], where: "천산 서쪽 끝, 탁목이봉 남쪽", place: "tomur" },
+    { id: "bukhae", name: "북해빙궁", group: "세외", at: [108.00, 53.50], where: "북해", place: "baikal" },
     { id: "podal", name: "포달랍궁", group: "세외", at: [91.12, 29.66], where: "오사장 납살", place: "potala" },
     { id: "dongyeong", name: "동영", group: "세외", at: [136.00, 35.30], where: "바다 건너 섬나라", approx: true },
     { id: "seoyeok", name: "서역", group: "세외", at: [71.60, 40.30], where: "땅 끝 너머 색목인의 땅 (서쪽 바깥)", approx: true },
     { id: "cheonchuk", name: "천축", group: "세외", at: [82.00, 24.00], where: "천축국", approx: true },
     { id: "haedong", name: "해동", group: "세외", at: [126.55, 37.97], where: "해동 개성 덕물산 장군당", place: "haedong" },
-    { id: "bugwon", name: "북원", group: "세외", at: [102.83, 47.20], where: "몽골 초원 화림(카라코룸)", place: "karakorum" }
+    { id: "bugwon", name: "북원", group: "세외", at: [102.83, 47.20], where: "몽골 초원 화림", place: "karakorum" }
   ],
   /* 지도에 한 점으로 찍지 않는 세력 */
   roaming: [

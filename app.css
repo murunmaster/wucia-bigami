@@ -328,7 +328,7 @@ details.lore-d[open] > summary::before { content: "－ "; }
 .seal-dot.tone-mist { background: var(--mist); }
 .gmap .cap circle { fill: none; stroke: var(--cinnabar); stroke-width: 1.6; }
 .gmap .cap .dot { fill: var(--cinnabar); stroke: none; }
-.gmap .cap text { fill: var(--cinnabar); }
+.gmap .cap:not(.zn) text { fill: var(--cinnabar); }
 .gmap-ctl { position: absolute; right: 10px; top: 10px; display: grid; gap: 6px; }
 .gmap-ctl .btn { min-width: 40px; background: color-mix(in srgb, var(--paper-2) 90%, transparent); }
 .gmap-crumb { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-family: var(--f-ui); font-size: .85rem; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--paper-2) 88%, transparent); border: 1px solid var(--line); max-width: calc(100% - 80px); }
@@ -1062,9 +1062,8 @@ textarea.grow { field-sizing: content; min-height: 4.5em; max-height: 75vh; }
 .gmap .lm.approx .rb .rm { stroke-dasharray: 3 2; }
 .gmap.focus .lm:not(.hi) { opacity: .42; }
 .gmap.theme .lm:not(.hi) { opacity: .3; }
-.gmap.zonemode .lm { opacity: .3; pointer-events: none; }
-.gmap.zonemode .lm.hi { display: none; }
-.gmap .cap text { font-family: var(--f-display); font-size: 14px; fill: #97231e; paint-order: stroke; stroke: #fbf1d8; stroke-width: 3.4px; stroke-linejoin: round; pointer-events: none; }
+.gmap.zonemode .lm { display: none; }
+.gmap .cap:not(.zn) text { font-family: var(--f-display); font-size: 14px; fill: #97231e; paint-order: stroke; stroke: #fbf1d8; stroke-width: 3.4px; stroke-linejoin: round; pointer-events: none; }
 /* 길: 크림색 테를 두른 길 */
 .gmap .zg, .zl { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .gmap .zg { pointer-events: none; stroke-width: calc(var(--u, 1) * 3.2px); }
@@ -1076,7 +1075,7 @@ textarea.grow { field-sizing: content; min-height: 4.5em; max-height: 75vh; }
 .gmap .zg.secret { stroke: #b03a31; stroke-dasharray: calc(var(--u, 1) * 5px) calc(var(--u, 1) * 6px); }
 .gmap .zg.ghost { opacity: .5; }
 .zn .spr { transform: scale(var(--zk)); }
-.zn .hit, .zb .hit { fill: transparent; }
+.zn .hit, .zb .hit, .lm .hit { fill: transparent; }
 .zn .ring, .zb .ring { fill: rgba(255, 226, 138, 0); stroke: #ffe79a; stroke-width: 0; }
 .zn[data-zid], .zn[data-go], .zb.pick, .zb.go { cursor: pointer; }
 .zn:focus, .zb:focus { outline: none; }
@@ -1128,3 +1127,44 @@ textarea.grow { field-sizing: content; min-height: 4.5em; max-height: 75vh; }
 :root[data-theme="dark"] .gmap .dusk { opacity: .42; } :root[data-theme="dark"] .zmap .night { opacity: .36; }
 :root[data-theme="dark"] .gmap #g-veil { fill: #14131a; fill-opacity: .55; stroke: #d9c79a; stroke-width: 3; } :root[data-theme="dark"] .gmap .prov { stroke: #e6d6b0; stroke-opacity: .4; }
 :root[data-theme="dark"] .gmap .cn-outline { stroke: #e6d6b0; }
+
+/* ═════ 땅의 얼굴: 마도천하(.dk)와 본디 모습 ═════ */
+.gmap .prov.dk { fill: rgba(43, 26, 62, .5); stroke: #cdb7d8; stroke-opacity: .5; }
+.gmap .prov.dk:hover { fill: rgba(74, 48, 98, .46); }
+.gmap .prov.on.dk, .gmap .prov.on.dk:hover { fill: rgba(43, 26, 62, .44); }
+.dk .rb .rm { fill: #43324f; stroke: #1a1122; }
+.dk .rb .rt { fill: #2d2038; stroke: #1a1122; }
+.dk .rb text { fill: #f3e9f4; }
+.dk .rb.home .rm { fill: #6b2536; stroke: #2c0d16; }
+.dk .rb.home .rt { fill: #471522; stroke: #2c0d16; }
+.dk .rb.home text { fill: #ffe3dc; }
+.dk .rb.dg .rm { fill: #55432f; stroke: #221a10; }
+.dk .rb.dg .rt { fill: #3a2d1e; stroke: #221a10; }
+.dk .rb.dg text { fill: #f7e6b6; }
+.dk .rb.out .rm { fill: #4b4352; stroke: #1f1826; }
+.dk .rb.out .rt { fill: #352e3c; stroke: #1f1826; }
+.dk .rb.out text { fill: #ddd2e0; }
+.gmap .lm.hi.dk .rb .rm { fill: #7a2c3e; }
+.zn.dk.on .rm, .zb.dk.on .rm { fill: #8a3347; }
+.pt { font-family: var(--f-display); text-anchor: middle; fill: #33251d; stroke: #fbf2da; stroke-width: .28em; stroke-linejoin: round; paint-order: stroke; pointer-events: none; }
+.dk .pt { fill: #f5ebf6; stroke: #2a1c36; }
+.zn.on .pt { fill: #97231e; } .zn.dk.on .pt { fill: #ffc9be; }
+.zmap.dk .night { fill: #1d1029; opacity: .55; }
+.zmap .zb.dk .t { fill: #f0e5f2; stroke: #2a1c36; }
+.zmap .zb.dk.home .t { fill: #ffc9be; } .zmap .zb.dk.dg .t { fill: #f2dfa6; }
+.gmap-face { position: absolute; left: 18px; bottom: 18px; }
+.gmap-face .btn { white-space: nowrap; background: color-mix(in srgb, var(--paper-2) 92%, transparent); }
+@media (max-width: 860px) { .gmap-face { left: 13px; bottom: 13px; } }
+.yst { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 7px; }
+.yst:empty { display: none; }
+.yway { padding: 0 7px; border-radius: 3px; background: color-mix(in srgb, var(--jy) 22%, var(--paper-2)); font-family: var(--f-ui); font-size: .74rem; line-height: 1.7; color: var(--ink); white-space: nowrap; }
+.yfree { display: inline-block; padding: 0 7px; border-radius: 3px; background: var(--jade); color: var(--paper); font-family: var(--f-ui); font-size: .74rem; line-height: 1.7; white-space: nowrap; }
+.ycard.free .yr, .ycard.free .yb { opacity: .62; }
+.ygm { border: 1px dashed var(--line); border-radius: var(--r); padding: 8px 12px; font-size: .9rem; line-height: 1.7; }
+.ygm summary { cursor: pointer; font-family: var(--f-ui); font-size: .82rem; color: var(--cinnabar); }
+.ygm p { margin: 6px 0 0; } .ygm b { font-weight: 600; margin-right: 3px; }
+.ycount { margin: 0; font-size: .92rem; line-height: 1.6; } .ycount b { color: var(--jade); font-size: 1.1rem; }
+.yways { margin-top: -2px; }
+.zcard-in h4 .han { margin: 0; font-size: .82rem; }
+
+.gmap .zn.cap .rb text { fill: #7c241c; } .gmap .zn.cap.dk .rb text { fill: #ffe3dc; }

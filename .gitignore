@@ -1,0 +1,4 @@
+tools/art/out/
+tools/art/src/
+tools/art/set.json
+__pycache__/
