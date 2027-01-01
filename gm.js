@@ -174,7 +174,7 @@
     });
     /* 글 고치기: 옛 문구가 남아 있으면 새 문구로 바꾼다 */
     (A.fix || []).forEach(function (m) {
-      GM.npc.forEach(function (n) { var v = String(n[m.f] || ""); if (n.n === m.n && v.indexOf(m.from) >= 0) { var u = {}; u[m.f] = v.split(m.from).join(m.to); col.doc(n.id).update(u).catch(function () { }); } });
+      GM.npc.forEach(function (n) { var v = String(n[m.f] || ""); if (n.n === m.n && v.indexOf(m.from) >= 0 && v.indexOf(m.to) < 0) { var u = {}; u[m.f] = v.split(m.from).join(m.to); col.doc(n.id).update(u).catch(function () { }); } });
     });
     try { localStorage.setItem(mk, JSON.stringify(done)); } catch (x) { }
     if (n0 && window.toast) toast("강호사 NPC " + n0 + "명을 서고에 넣었어요");
