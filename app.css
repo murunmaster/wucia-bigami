@@ -1169,3 +1169,17 @@ textarea.grow { field-sizing: content; min-height: 4.5em; max-height: 75vh; }
 .zcard-in h4 .han { margin: 0; font-size: .82rem; }
 
 .gmap .zn.cap .rb text { fill: #7c241c; } .gmap .zn.cap.dk .rb text { fill: #ffe3dc; }
+
+/* ── GM 서고: 세부사항 고치기 ── */
+.en-edit{border-color:var(--jade);display:grid;gap:12px}
+.en-fs{border:1px solid var(--line);border-radius:6px;padding:.6rem .9rem .9rem;display:grid;gap:12px;min-width:0}
+.en-fs legend{font-weight:600;padding:0 .4rem}
+.en-abed{display:grid;gap:8px;justify-items:start}
+.en-abrow2{display:grid;gap:5px;width:100%;border-left:3px solid var(--line);padding-left:10px}
+.en-abtop{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.en-abtop .nm{flex:1 1 11rem;min-width:0}
+.en-abtop .sm{width:3.4rem}
+.en-abrow2 textarea{width:100%;box-sizing:border-box}
+.gm-wed{display:grid;gap:12px}
+.gm-wed input,.gm-wed textarea{width:100%;box-sizing:border-box}
+.gm-wed textarea{font-size:.95rem;line-height:1.7}

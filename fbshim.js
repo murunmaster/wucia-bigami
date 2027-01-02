@@ -99,7 +99,7 @@ window.WX_FB = true;
           docs.forEach(function (d) { have[d.path] = 1; cols[d.path.split("/")[0]] = 1; });
           return Promise.all(Object.keys(cols).map(function (c) {
             return fs.collection(c).get().then(function (s) {
-              return Promise.all(s.docs.filter(function (x) { return !have[c + "/" + x.id] && !/^dg-/.test(x.id); }).map(function (x) { gone++; return x.ref.delete(); }));
+              return Promise.all(s.docs.filter(function (x) { return !have[c + "/" + x.id] && !/^(dg|ed)-/.test(x.id); }).map(function (x) { gone++; return x.ref.delete(); }));
             });
           })).catch(function (e) { console.warn("prune", e); });
         }

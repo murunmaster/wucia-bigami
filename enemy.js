@@ -29,6 +29,7 @@
   /* ── 수치 ── */
   function lvStep(lv) { var i = LV.indexOf(lv); return i < 0 ? 1 : i + 1; }
   function hpOf(x, pc) {
+    if (x.hpSet) return typeof x.hp === "object" && x.hp ? x.hp.b + x.hp.p * pc : Number(x.hp) || 1;   /* 주인장이 직접 적은 값 */
     if (x.grade === "졸개") return 1;
     if (x.grade === "무인") return 6;
     if (x.grade === "두목") return 6 + pc;
@@ -36,6 +37,7 @@
     return Number(x.hp) || 4;
   }
   function tnOf(x) {
+    if (x.tnSet) return Number(x.tn) || null;
     if (x.grade === "졸개") { var i = LV.indexOf(x.lv); return i <= 1 ? 8 : i <= 3 ? 7 : 6; }
     if (x.grade === "이물") return x.tn || (x.kind === "영물" ? 5 : 6);
     return null;
@@ -49,7 +51,7 @@
   }
   function hpText(x, pc) {
     var v = hpOf(x, pc);
-    if (x.grade === "두목") return v + " (6 + 추가 " + pc + ")";
+    if (x.grade === "두목" && !x.hpSet) return v + " (6 + 추가 " + pc + ")";
     if (typeof x.hp === "object" && x.hp) return v + " (" + x.hp.b + " + PC " + pc + "×" + x.hp.p + ")" + (x.hpNote ? " " + x.hpNote : "");
     return String(v) + (x.hpNote ? " " + x.hpNote : "");
   }
@@ -84,10 +86,69 @@
     return L.join("\n");
   }
 
+  /* ── 세부사항 고치기 ── 목록의 에너미와, NPC로 넣은 에너미가 같은 칸을 쓴다 */
+  function fi(k, label, v, o) {
+    o = o || {}; var id = "ef-" + k.replace(/\W/g, "");
+    return '<div class="field' + (o.wide ? " wide" : "") + '"><label for="' + id + '">' + label + "</label>" +
+      (o.list ? '<select id="' + id + '" data-e="' + k + '">' + (o.none ? '<option value="">' + o.none + "</option>" : "") + o.list.map(function (x) { return "<option" + (x === v ? " selected" : "") + ">" + e(x) + "</option>"; }).join("") + "</select>"
+        : o.area ? '<textarea id="' + id + '" class="grow" data-e="' + k + '" rows="' + Math.min(18, Math.max(o.area, String(v || "").split("\n").reduce(function (n, l) { return n + Math.max(1, Math.ceil(l.length / 60)); }, 0) + 1)) + '">' + e(v) + "</textarea>"
+          : '<input id="' + id + '" data-e="' + k + '" value="' + e(v) + '"' + (o.num ? ' inputmode="numeric"' : "") + (o.ph ? ' placeholder="' + e(o.ph) + '"' : "") + ">") + "</div>";
+  }
+  function abEdit(list, pre) {
+    return '<div class="en-abed"><span class="lbl">이능</span>' + (list || []).map(function (a, i) {
+      return '<div class="en-abrow2" data-abrow="' + i + '"><div class="en-abtop"><input data-abk="n" value="' + e(a.n) + '" aria-label="이능 이름" class="nm"><select data-abk="t" aria-label="종류">' + ["공격", "보조", "장비"].map(function (v) { return "<option" + (v === a.t ? " selected" : "") + ">" + v + "</option>"; }).join("") + '</select><label>간격 <input data-abk="r" value="' + e(a.r) + '" class="sm"></label><label>코스트 <input data-abk="c" value="' + e(a.c) + '" class="sm"></label>' +
+        '<button type="button" class="btn small" ' + pre + '="en-abup" data-i="' + i + '" aria-label="위로">↑</button><button type="button" class="btn small gm-del" ' + pre + '="en-abdel" data-i="' + i + '">빼기</button></div><textarea data-abk="e" rows="' + Math.max(2, Math.ceil(String(a.e || "").length / 60) + 1) + '" aria-label="효과">' + e(a.e) + "</textarea></div>";
+    }).join("") + '<button type="button" class="btn small" ' + pre + '="en-abadd">이능 추가</button></div>';
+  }
+  /* NPC 탭에 끼우는 칸(이름·경지·등급·전과는 NPC 칸에 이미 있다) */
+  function fields(x) {
+    return '<fieldset class="en-fs"><legend>에너미 세부사항</legend><div class="gm-grid">' + fi("kind", "종류", x.kind || "", { list: KINDS, none: "정하지 않음" }) +
+      fi("hpNote", "생명력 메모", x.hpNote || "") + fi("extraThreat", "위협도 더하기", x.extraThreat || "", { num: 1 }) +
+      fi("uniq.n", "고유 이름", x.uniq ? x.uniq.n : "") + fi("uniq.e", "고유 효과", x.uniq ? x.uniq.e : "", { wide: 1, area: 2 }) + fi("own", "구역의 주인", x.own || "", { wide: 1 }) +
+      fi("mg", "무공 (메모)", x.mg || "", { wide: 1 }) + fi("lore", "내력", x.lore || "", { wide: 1, area: 2 }) + "</div>" + abEdit(x.abil, "data-act") + "</fieldset>";
+  }
+  function read(form, x0) {
+    var x = JSON.parse(JSON.stringify(x0 || {})), v = {};
+    [].forEach.call(form.querySelectorAll("[data-e]"), function (el) { v[el.dataset.e] = el.value; });
+    ["n", "kind", "grade", "lv", "where", "set", "own", "mg", "loot", "lore", "gm", "hpNote"].forEach(function (k) { if (k in v) x[k] = v[k]; });
+    if ("extraThreat" in v) { if (v.extraThreat.trim()) x.extraThreat = Number(v.extraThreat) || 0; else delete x.extraThreat; }
+    if ("uniq.n" in v) x.uniq = v["uniq.n"].trim() || v["uniq.e"].trim() ? { n: v["uniq.n"].trim() || "고유", e: v["uniq.e"] } : null;
+    if ("hpb" in v) {
+      var b = v.hpb.trim(), p = Number(v.hpp) || 0;
+      if (b) { x.hp = p ? { b: Number(b) || 0, p: p } : Number(b) || 1; x.hpSet = x.grade !== "이물"; } else { delete x.hp; delete x.hpSet; }
+      if (v.tn.trim()) { x.tn = Number(v.tn) || 6; x.tnSet = x.grade !== "이물"; } else { delete x.tn; delete x.tnSet; }
+      if (!x.hpSet) delete x.hpSet; if (!x.tnSet) delete x.tnSet;
+    }
+    var rows = form.querySelectorAll("[data-abrow]");
+    if (form.querySelector(".en-abed")) x.abil = [].map.call(rows, function (r) { var a = {}; [].forEach.call(r.querySelectorAll("[data-abk]"), function (el) { a[el.dataset.abk] = el.value; }); return a; });
+    return x;
+  }
+  var ED = null;   /* 지금 고치는 에너미 { id, x, isNew } */
+  function edForm() {
+    var x = ED.x, im = x.grade === "이물", hpv = im || x.hpSet ? x.hp : "", b = typeof hpv === "object" && hpv ? hpv.b : hpv, p = typeof hpv === "object" && hpv ? hpv.p : "";
+    return '<form class="en-card en-edit" data-eid="' + e(ED.id) + '"><div class="gm-grid">' + fi("n", "이름", x.n) + fi("kind", "종류", x.kind, { list: KINDS }) + fi("grade", "등급", x.grade, { list: GRADES }) + fi("lv", "경지", x.lv, { list: LV }) +
+      fi("hpb", "생명력", b == null ? "" : b, { num: 1, ph: x.grade === "졸개" ? "비우면 1" : x.grade === "무인" ? "비우면 6" : x.grade === "두목" ? "비우면 6 + PC 수" : "" }) + fi("hpp", "PC 1명마다 더하기", p, { num: 1, ph: "0" }) +
+      fi("tn", "목표치", im || x.tnSet ? x.tn : "", { num: 1, ph: "비우면 규칙대로" + (tnOf(x) && !x.tnSet ? "(" + tnOf(x) + ")" : "") }) + fi("extraThreat", "위협도 더하기", x.extraThreat || "", { num: 1, ph: "0" }) +
+      fi("hpNote", "생명력 메모", x.hpNote || "") + fi("where", "자리", x.where || "") + fi("set", "묶음", x.set || "") +
+      fi("uniq.n", "고유 이름", x.uniq ? x.uniq.n : "") + fi("uniq.e", "고유 효과", x.uniq ? x.uniq.e : "", { wide: 1, area: 2 }) + fi("own", "구역의 주인", x.own || "", { wide: 1 }) + "</div>" + abEdit(x.abil, "data-en") +
+      '<div class="gm-grid">' + fi("mg", "무공 (메모)", x.mg || "", { wide: 1 }) + fi("loot", "전과", x.loot || "", { wide: 1 }) + fi("lore", "내력", x.lore || "", { wide: 1, area: 3 }) + fi("gm", "GM 메모", x.gm || "", { wide: 1, area: 3 }) + "</div>" +
+      '<div class="gm-actions"><button type="submit" class="btn small primary">저장</button><button type="button" class="btn small" data-en="ed-cancel">그만두기</button>' +
+      (!ED.isNew && MODS["en-" + ED.id] && baseOf(ED.id) ? '<button type="button" class="btn small" data-en="ed-back">처음 값으로 되돌리기</button>' : "") + (ED.isNew ? "" : '<button type="button" class="btn small gm-del" data-en="ed-del">목록에서 빼기</button>') + '<span class="gm-saved" aria-live="polite"></span></div></form>';
+  }
+  /* 꾸러미의 목록(BASE)에 고친 기록(MODS)을 얹은 것이 CAT이다 */
+  var BASE = [], MODS = {};
+  function baseOf(id) { return BASE.filter(function (c) { return c.id === id; })[0]; }
+  function merge() {
+    CAT.length = 0;
+    BASE.forEach(function (x) { var m = MODS["en-" + x.id]; if (!m) CAT.push(x); else if (!m.del) CAT.push(Object.assign({}, m.x, { id: x.id, _ed: true })); });
+    Object.keys(MODS).forEach(function (k) { var m = MODS[k]; if (/^en-/.test(k) && m.add && !m.del && !baseOf(k.slice(3))) CAT.push(Object.assign({}, m.x, { id: k.slice(3), _ed: true })); });
+  }
+
   /* ── 그리기 ── */
   function card(x, pc, src) {
+    if (ED && src === "c:" + ED.id) return edForm();
     var t = threatOf(x, pc), tn = tnOf(x);
-    return '<article class="en-card"><div class="en-h"><b>' + e(x.n) + '</b><span class="gm-meta">' + e([x.kind, x.lv, x.grade].filter(Boolean).join(" · ")) + (x.set ? " · " + e(x.set) : "") + (x.where ? " · " + e(x.where) : "") + '</span><span class="en-t">위협도 ' + t + "</span></div>" +
+    return '<article class="en-card"' + (src.indexOf("c:") === 0 ? ' data-cid="' + e(src.slice(2)) + '"' : "") + '><div class="en-h"><b>' + e(x.n) + '</b><span class="gm-meta">' + e([x.kind, x.lv, x.grade].filter(Boolean).join(" · ")) + (x.set ? " · " + e(x.set) : "") + (x.where ? " · " + e(x.where) : "") + '</span><span class="en-t">' + (x._ed ? '<small class="gm-st">고침</small> ' : "") + "위협도 " + t + "</span></div>" +
       '<p class="en-stat">생명력 <b>' + e(hpText(x, pc)) + "</b>" + (tn ? " · 목표치 <b>" + tn + "</b>" : " · 특기는 PC처럼") + (x.grade === "이물" ? " · 공력 1d6" : "") + (x.kind === "괴력난신" ? " · 감정 불가 · 공격 성공 시 마기 1" : "") + (x.grade === "두목" ? " · 오의 +1 · 공격 무공 2개" : "") + "</p>" +
       (x.uniq ? '<p class="en-uniq"><span class="lbl">고유</span> <b>' + e(x.uniq.n) + "</b> " + e(x.uniq.e) + "</p>" : "") +
       (x.own ? '<p class="en-uniq"><span class="lbl">구역의 주인</span> ' + e(x.own) + "</p>" : "") +
@@ -98,15 +159,16 @@
       (x.gm ? '<p class="en-gm"><span class="lbl">GM</span> ' + e(x.gm) + "</p>" : "") +
       '<div class="gm-actions">' +
       '<button type="button" class="btn small" data-en="enc-add" data-src="' + src + '">전투 짜기에 넣기</button>' +
-      (src.indexOf("c:") === 0 ? '<button type="button" class="btn small" data-en="to-maker" data-src="' + src + '">메이커로 불러오기</button><button type="button" class="btn small" data-en="to-npc" data-src="' + src + '">서고 NPC로 넣기</button>' : '<button type="button" class="btn small" data-en="open-npc" data-src="' + src + '">NPC 탭에서 열기</button>') +
+      (src.indexOf("c:") === 0 ? '<button type="button" class="btn small primary" data-en="ed" data-src="' + src + '">고치기</button><button type="button" class="btn small" data-en="to-maker" data-src="' + src + '">메이커로 불러오기</button><button type="button" class="btn small" data-en="to-npc" data-src="' + src + '">서고 NPC로 넣기</button>' : '<button type="button" class="btn small" data-en="open-npc" data-src="' + src + '">NPC 탭에서 고치기</button>') +
       '<button type="button" class="btn small" data-en="copy" data-src="' + src + '">글로 복사</button></div></article>';
   }
 
   function savedList(ctx) {
     return (ctx.GM.npc || []).filter(function (n) { return n.enemy || n.grade === "이물" || n.grade === "졸개"; }).map(function (n) {
       var x = Object.assign({}, n.enemy || {}, { n: n.n, grade: n.grade, lv: n.lv, where: n.role || "" });
+      if (Number(n.hp)) x.hp = typeof x.hp === "object" && x.hp ? { b: Number(n.hp), p: x.hp.p } : Number(n.hp);
       if (!x.hp) x.hp = Number(n.hp) || (n.grade === "이물" ? 8 : 1);
-      if (n.tn && !x.tn) x.tn = Number(n.tn);
+      if (Number(n.tn)) x.tn = Number(n.tn);
       if (!x.kind) x.kind = n.grade === "이물" ? "괴력난신" : "";
       if (!x.lore && !n.enemy) x.gm = n.memo;
       x._id = n.id; return x;
@@ -145,7 +207,7 @@
           return '<div class="en-abrow"><input data-ab="' + i + '" data-k="n" value="' + e(a.n) + '" aria-label="이능 이름"><select data-ab="' + i + '" data-k="t">' + opt(["공격", "보조", "장비"], a.t) + '</select><input data-ab="' + i + '" data-k="r" value="' + e(a.r) + '" aria-label="간격" class="sm"><input data-ab="' + i + '" data-k="c" value="' + e(a.c) + '" aria-label="코스트" class="sm"><input data-ab="' + i + '" data-k="e" value="' + e(a.e) + '" aria-label="효과" class="wide"><button type="button" class="btn small gm-del" data-en="ab-del" data-i="' + i + '">빼기</button></div>';
         }).join("") + "</div>" : "") +
       '<h3>미리 보기</h3>' + card(x, ST.pc, "mk").replace(/<div class="gm-actions">[\s\S]*<\/div><\/article>$/, "</article>") +
-      '<div class="gm-actions"><button type="button" class="btn small primary" data-en="mk-npc">서고 NPC로 넣기</button><button type="button" class="btn small" data-en="enc-add" data-src="mk">전투 짜기에 넣기</button><button type="button" class="btn small" data-en="copy" data-src="mk">글로 복사</button><button type="button" class="btn small gm-del" data-en="mk-clear">비우기</button><span class="gm-saved" id="en-msg" aria-live="polite"></span></div></section>';
+      '<div class="gm-actions"><button type="button" class="btn small primary" data-en="mk-list">에너미 목록에 넣기</button><button type="button" class="btn small" data-en="mk-npc">서고 NPC로 넣기</button><button type="button" class="btn small" data-en="enc-add" data-src="mk">전투 짜기에 넣기</button><button type="button" class="btn small" data-en="copy" data-src="mk">글로 복사</button><button type="button" class="btn small gm-del" data-en="mk-clear">비우기</button><span class="gm-saved" id="en-msg" aria-live="polite"></span></div></section>';
   }
 
   function encHtml() {
@@ -183,7 +245,8 @@
     var rows = CAT.filter(function (c) { return (!ST.set || c.set === ST.set) && pass(c) && (!t || (c.n + " " + (c.where || "") + " " + (c.lore || "") + " " + c.kind).indexOf(t) >= 0); });
     function fsel(id, k, label, list) { return '<div class="field"><label for="' + id + '">' + label + '</label><select id="' + id + '" data-st="' + k + '"><option value="">전체</option>' + list.map(function (v) { return "<option" + (v === ST[k] ? " selected" : "") + ">" + e(v) + "</option>"; }).join("") + "</select></div>"; }
     var kinds = KIND_SORT.filter(function (k) { return CAT.some(function (c) { return c.kind === k; }); });
-    return '<section class="en-list"><h2>에너미 목록</h2><div class="gm-bar"><div class="field"><label for="en-q">찾기</label><input id="en-q" type="search" data-st="q" value="' + e(ST.q) + '" placeholder="이름·자리·종류"></div>' +
+    var cut = Object.keys(MODS).filter(function (k) { return /^en-/.test(k) && MODS[k].del; });
+    return '<section class="en-list"><h2>에너미 목록</h2><p class="gm-actions"><button type="button" class="btn small" data-en="ed-new">에너미 새로 만들기</button>' + (cut.length ? '<span class="hint">뺀 에너미: ' + cut.map(function (k) { var b = baseOf(k.slice(3)) || MODS[k].x || {}; return '<button type="button" class="btn small" data-en="ed-undel" data-k="' + e(k) + '">' + e(b.n || k) + " 되살리기</button>"; }).join(" ") + "</span>" : "") + "</p>" + (ED && ED.isNew ? edForm() : "") + '<div class="gm-bar"><div class="field"><label for="en-q">찾기</label><input id="en-q" type="search" data-st="q" value="' + e(ST.q) + '" placeholder="이름·자리·종류"></div>' +
       fsel("en-fk", "fk", "종류", kinds) + fsel("en-fl", "fl", "경지", LV.slice().reverse()) + fsel("en-fg", "fg", "등급", GRADE_SORT) +
       '<div class="field"><label for="en-set">묶음</label><select id="en-set" data-st="set"><option value="">전체</option>' + sets.map(function (s) { return "<option" + (s === ST.set ? " selected" : "") + ">" + e(s) + "</option>"; }).join("") + "</select></div></div>" +
       (saved.length ? '<h3>서고에 넣은 에너미 <small>' + saved.length + "</small></h3>" + saved.slice().sort(function (a, b) { var i = KIND_SORT.indexOf(a.kind), j = KIND_SORT.indexOf(b.kind); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j) || LV.indexOf(b.lv) - LV.indexOf(a.lv); }).map(function (x) { return card(x, pc, "n:" + x._id); }).join("") : "") +
@@ -210,7 +273,20 @@
       .catch(function (err) { msg(root, "넣지 못했어요 (" + (err && err.code || "오류") + ")"); });
   }
 
+  function toCard(root, id) { var c = id && root.querySelector('[data-cid="' + id + '"]'); if (c) c.scrollIntoView({ block: "center" }); }
+  function redrawEd(root, ctx, keep) {
+    var f = root.querySelector("form.en-edit");
+    if (keep && f) { var d = document.createElement("div"); d.innerHTML = edForm(); f.replaceWith(d.firstChild); f = root.querySelector("form.en-edit .gm-saved"); if (f) f.textContent = "저장을 눌러야 남아요"; return; }
+    render(root, ctx); f = root.querySelector("form.en-edit"); if (f) f.scrollIntoView({ block: "start" });
+  }
   function bind(root, ctx) {
+    root.addEventListener("submit", function (ev) {
+      var f = ev.target.closest("form.en-edit"); if (!f || !ED) return; ev.preventDefault(); ev.stopPropagation();
+      var x = read(f, ED.x), id = ED.id, s = f.querySelector(".gm-saved"); delete x._ed; x.id = id; if (!x.n.trim()) { s.textContent = "이름을 적어 주세요"; return; }
+      s.textContent = "저장하는 중…";
+      ctx.saveEd("en-" + id, { x: x, add: !baseOf(id) }).then(function () { ED = null; render(root, ctx); toCard(root, id); if (window.toast) toast(x.n + " 저장했어요"); })
+        .catch(function (err) { s.textContent = "저장하지 못했어요 (" + (err && err.code || "오류") + ")"; });
+    });
     root.addEventListener("click", function (ev) {
       var b = ev.target.closest("[data-en]"); if (!b) return;
       ev.preventDefault();
@@ -221,6 +297,21 @@
       if (a === "enc-clear") { ST.enc = []; save(); render(root, ctx); return; }
       if (a === "enc-copy") { copy("PC " + ST.pc + "명 · " + ST.pclv + "\n" + ST.enc.map(function (y) { return y.n + " ×" + y.k + " (위협도 " + y.t + ")"; }).join("\n")); return; }
       if (a === "copy") { x = findSrc(b.dataset.src, ctx); if (x) copy(statText(x, ST.pc)); return; }
+      if (a === "ed") { x = findSrc(b.dataset.src, ctx); if (!x) return; ED = { id: x.id, x: JSON.parse(JSON.stringify(x)) }; delete ED.x._ed; redrawEd(root, ctx); return; }
+      if (a === "ed-new") { ED = { id: "x" + Date.now().toString(36), isNew: true, x: { n: "새 에너미", kind: "괴력난신", grade: "이물", lv: "이류", hp: 4, abil: [A("새 이능", "공격", "1", "1", "접근전 1점. 《보법》으로 회피.")], set: "직접 만든 것" } }; redrawEd(root, ctx); return; }
+      if (a === "ed-cancel") { var id0 = ED && ED.id; ED = null; render(root, ctx); toCard(root, id0); return; }
+      if (a === "en-abadd" || a === "en-abdel" || a === "en-abup") {
+        ED.x = read(b.closest("form"), ED.x); var ab = ED.x.abil, ix = Number(b.dataset.i);
+        if (a === "en-abadd") ab.push(A("새 이능", "공격", "1", "1", "접근전 1점. 《보법》으로 회피.")); else if (a === "en-abdel") ab.splice(ix, 1); else if (ix > 0) ab.splice(ix - 1, 0, ab.splice(ix, 1)[0]);
+        redrawEd(root, ctx, true); return;
+      }
+      if (a === "ed-back") { var id1 = ED.id; ctx.dropEd("en-" + id1).then(function () { ED = null; render(root, ctx); toCard(root, id1); if (window.toast) toast("처음 값으로 되돌렸어요"); }); return; }
+      if (a === "ed-del") {
+        if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "한 번 더 누르면 뺌"; return; }
+        ctx.saveEd("en-" + ED.id, { x: ED.x, add: !baseOf(ED.id), del: true }).then(function () { ED = null; render(root, ctx); if (window.toast) toast("목록에서 뺐어요. 맨 위에서 되살릴 수 있어요"); }); return;
+      }
+      if (a === "ed-undel") { var k2 = b.dataset.k, m2 = MODS[k2], same = m2 && baseOf(k2.slice(3)) && JSON.stringify(Object.assign({}, m2.x, { _ed: 0 })) === JSON.stringify(Object.assign({}, baseOf(k2.slice(3)), { _ed: 0 })); (same ? ctx.dropEd(k2) : ctx.saveEd(k2, { x: m2.x, add: m2.add })).then(function () { render(root, ctx); toCard(root, k2.slice(3)); }); return; }
+      if (a === "mk-list") { var o3 = mkObj(), id3 = "x" + Date.now().toString(36); o3.set = "직접 만든 것"; ctx.saveEd("en-" + id3, { x: o3, add: true }).then(function () { msg(root, "목록에 넣었어요: " + o3.n); if (window.toast) toast("에너미 목록에 넣었어요"); }); return; }
       if (a === "to-maker") {
         x = findSrc(b.dataset.src, ctx); if (!x) return;
         ST.mk = { n: x.n, kind: x.kind || "괴력난신", grade: x.grade, lv: x.lv, hp: typeof x.hp === "object" && x.hp ? x.hp.b : (x.hp || 4), hpPer: typeof x.hp === "object" && !!x.hp, tn: x.tn || "", abil: JSON.parse(JSON.stringify(x.abil || [])), uniq: x.uniq ? x.uniq.n + ": " + x.uniq.e : "", mg: x.mg || "", where: x.where || "", lore: x.lore || "", gm: x.gm || "", loot: x.loot || "" };
@@ -270,10 +361,13 @@
       root._ctx = ctx;
       /* 글을 치는 중이면 다시 그리지 않는다(서고 자료가 바뀔 때마다 불린다) */
       var act = document.activeElement;
+      if (ED && root.querySelector("form.en-edit")) return;   /* 고치는 중 */
       if (act && root.contains(act) && (act.tagName === "INPUT" || act.tagName === "TEXTAREA")) return;
       render(root, ctx);
     },
     catalog: CAT,
-    load: function (list) { CAT.length = 0; (list || []).forEach(function (x) { CAT.push(x); }); }
+    load: function (list) { BASE = list || []; merge(); },
+    edits: function (ed) { MODS = ed || {}; merge(); },
+    fields: fields, read: read, hpOf: hpOf, tnOf: tnOf
   };
 })();

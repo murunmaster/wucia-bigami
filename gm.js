@@ -102,16 +102,27 @@
     return out;
   };
 
+  /* ── 고친 기록 ── 꾸러미에서 온 것(에너미 목록, 세계관 글)은 꾸러미를 건드리지 않고, 고친 것만 서고 저장소에 ed-… 문서로 따로 적는다.
+     en-<에너미 id> 에너미 전체, w-<글 열쇠> 세계관 글, x-<id> 서고에서 지운 기보·NPC(꾸러미가 다시 넣지 않게) */
+  function isEd(d) { return d.kind === "edit" || /^ed-/.test(d.id); }
+  function saveEd(k, o) { GM.ed = GM.ed || {}; return DB.collection(COL_G).doc("ed-" + k).set({ kind: "edit", j: JSON.stringify(o), at: Date.now() }).then(function () { GM.ed[k] = o; if (/^en-/.test(k) && window.WX_ENEMY && WX_ENEMY.edits) WX_ENEMY.edits(GM.ed); }); }
+  function dropEd(k) { return DB.collection(COL_G).doc("ed-" + k).delete().then(function () { if (GM.ed) delete GM.ed[k]; if (/^en-/.test(k) && window.WX_ENEMY && WX_ENEMY.edits) WX_ENEMY.edits(GM.ed || {}); }); }
+  function isGone(id) { return !!(GM.ed && GM.ed["x-" + id]); }
+  function edKey(t) { var h = 5381; for (var i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36); }
+
   function gmStart(db, key) {
     if (DB || !db || !key) return; DB = db; KEY = key; COL_G = "gmg-" + key; COL_N = "gmn-" + key;
     var t = setTimeout(function () { if (!GM.giboReady) { GM.err = "자료를 아직 불러오지 못했어요. 연결이 느릴 수 있어요."; redraw(); } }, 10000);
     db.collection(COL_G).onSnapshot(function (s) {
       var all = s.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
       function isDg(d) { return d.kind === "dungeon" || /^dg-/.test(d.id); }   /* 던전메이커가 같은 저장소에 두는 문서 */
+      GM.ed = {}; all.forEach(function (d) { if (isEd(d)) { try { GM.ed[d.id.slice(3)] = JSON.parse(d.j || "{}"); } catch (x) { } } });
+      all = all.filter(function (d) { return !isEd(d); });
+      if (window.WX_ENEMY && WX_ENEMY.edits) WX_ENEMY.edits(GM.ed);
       GM.dg = all.filter(isDg);
       if (window.WX_DG) WX_DG.sync(dgCtx());
       GM.gibo = all.filter(function (d) { return !isDg(d); }).sort(function (a, b) { return (a.no || 0) - (b.no || 0); });
-      if (!s.metadata.fromCache) { GM.giboReady = true; clearTimeout(t); GM.err = ""; migrateGiboD(); addSeedGibo(); runWipe(); }
+      if (!s.metadata.fromCache) { GM.giboReady = true; clearTimeout(t); GM.err = ""; migrateGiboD(); addSeedGibo(); if (GM.npcReady) addSeedNpcs(); runWipe(); }
       redraw();
     }, function (err) { clearTimeout(t); GM.err = "기보 자료를 읽지 못했어요 (" + (err && err.code || "오류") + ")."; redraw(); });
     db.collection(COL_N).onSnapshot(function (s) {
@@ -154,7 +165,7 @@
   /* GM 꾸러미(WX_NPC_ADD)의 NPC를 서고에 넣는다. 이름 바꾸기와, 같은 id·이름이 없는 것만 더하기. 한 번 넣은 뒤 지운 것은 다시 넣지 않는다 */
   var seedDone = false;
   function addSeedNpcs() {
-    var A = window.WX_NPC_ADD; if (seedDone || !A || !DB) return; seedDone = true;
+    var A = window.WX_NPC_ADD; if (seedDone || !A || !DB || !GM.giboReady) return; seedDone = true;
     var mk = "wx-npc-add-" + (A.ver || 1) + "-" + KEY, done = {};
     try { done = JSON.parse(localStorage.getItem(mk) || "{}"); } catch (x) { }
     var col = DB.collection(COL_N), n0 = 0, gone = {};
@@ -163,7 +174,7 @@
       GM.npc.forEach(function (n) { if (n.n === r.from) { col.doc(n.id).update(r.to).catch(function () { }); n0++; } });
     });
     (A.add || []).forEach(function (a) {
-      if (done[a.id]) return;
+      if (done[a.id] || isGone(a.id)) return;
       done[a.id] = 1;
       if (GM.npc.some(function (n) { return n.id === a.id || (n.n === a.n && !gone[n.id]); })) return;   /* 곧 지울 옛 사람과 이름이 같은 것은 넣는다 */
       var d = JSON.parse(JSON.stringify(a)); delete d.id;
@@ -198,7 +209,7 @@
     try { done = JSON.parse(localStorage.getItem(mk) || "{}"); } catch (x) { }
     var col = DB.collection(COL_G), n0 = 0, n1 = 0;
     (A.add || []).forEach(function (a) {
-      if (done[a.id]) return; done[a.id] = 1;
+      if (done[a.id] || isGone(a.id)) return; done[a.id] = 1;
       if (GM.gibo.some(function (g) { return g.id === a.id || g.n === a.n; })) return;
       var d = JSON.parse(JSON.stringify(a)); delete d.id; col.doc(a.id).set(d).catch(function () { }); n0++;
     });
@@ -292,25 +303,32 @@
   function drawTabs() {
     var tabs = q("#gm-tabs"); if (!tabs) return;
     var dgCount = maps().reduce(function (n, m) { return n + m.zones.filter(function (z) { return z.dg; }).length; }, 0);
-    tabs.innerHTML = [["gibo", "기보", GM.gibo.filter(function (r) { return !isPrize(r); }).length], ["prize", "프라이즈", GM.gibo.filter(isPrize).length], ["npc", "NPC", GM.npc.length], ["dungeon", "던전", dgCount]].concat(window.WX_ENEMY ? [["enemy", "에너미", window.WX_ENEMY.count(GM)]] : []).concat((window.WX_GM_WORLD || []).length ? [["world", "세계관", window.WX_GM_WORLD.length]] : []).map(function (t) {
+    tabs.innerHTML = [["gibo", "기보", GM.gibo.filter(function (r) { return !isPrize(r); }).length], ["prize", "프라이즈", GM.gibo.filter(isPrize).length], ["npc", "NPC", GM.npc.length], ["dungeon", "던전", dgCount]].concat(window.WX_ENEMY ? [["enemy", "에너미", window.WX_ENEMY.count(GM)]] : []).concat((window.WX_GM_WORLD || []).length ? [["world", "세계관", worldList().length]] : []).map(function (t) {
       return '<a href="#gm" data-tab="' + t[0] + '"' + (GM.tab === t[0] ? ' aria-current="page"' : "") + ">" + t[1] + " <small>" + t[2] + "</small></a>";
     }).join("");
   }
   /* 세계관(GM): 글은 꾸러미(WX_GM_WORLD=[{k,md}])에만 있다. 이 파일에는 글을 적지 않는다 */
+  function worldList() {
+    var W = (window.WX_GM_WORLD || []).map(function (x) { var k = "w-" + edKey(x.k), o = GM.ed && GM.ed[k]; return o ? { k: o.k, md: o.md, id: k, base: x, del: o.del } : { k: x.k, md: x.md, id: k, base: x }; });
+    Object.keys(GM.ed || {}).forEach(function (k) { var o = GM.ed[k]; if (/^w-/.test(k) && o.add) W.push({ k: o.k, md: o.md, id: k, add: true, del: o.del }); });
+    return W.filter(function (x) { return !x.del; });
+  }
   function worldView() {
-    var W = window.WX_GM_WORLD || []; if (!W.length) return '<p class="hint">꾸러미에 세계관 글이 없어요.</p>';
-    var c = W.filter(function (x) { return x.k === GM.world; })[0] || W[0];
-    return '<div class="rules"><nav class="toc" aria-label="GM 세계관 목차">' + W.map(function (x) { return '<div class="toc-page' + (x === c ? " on" : "") + '"><a href="#gm" data-act="world" data-id="' + e(x.k) + '"' + (x === c ? ' aria-current="page"' : "") + ">" + e(x.k) + "</a></div>"; }).join("") + '</nav><div style="min-width:0">' +
-      '<select class="toc-select" id="gm-world" aria-label="다른 글로 가기">' + W.map(function (x) { return "<option" + (x === c ? " selected" : "") + ">" + e(x.k) + "</option>"; }).join("") + "</select>" +
-      '<header class="page-head"><h1>' + e(c.k) + '</h1></header><article class="lore-doc">' + WX_LOREKIT.md(c.md) + "</article></div></div>";
+    var W = worldList(), cut = Object.keys(GM.ed || {}).filter(function (k) { return /^w-/.test(k) && GM.ed[k].del; }); if (!W.length) return '<p class="hint">꾸러미에 세계관 글이 없어요.</p>';
+    var c = W.filter(function (x) { return x.id === GM.world; })[0] || W[0], ed = GM.wed === c.id, old = !!(GM.ed && GM.ed[c.id]);
+    return '<div class="rules"><nav class="toc" aria-label="GM 세계관 목차">' + W.map(function (x) { return '<div class="toc-page' + (x === c ? " on" : "") + '"><a href="#gm" data-act="world" data-id="' + e(x.id) + '"' + (x === c ? ' aria-current="page"' : "") + ">" + e(x.k) + "</a></div>"; }).join("") + '<p><button type="button" class="btn small" data-act="w-add">글 추가</button></p></nav><div style="min-width:0">' +
+      '<select class="toc-select" id="gm-world" aria-label="다른 글로 가기">' + W.map(function (x) { return '<option value="' + e(x.id) + '"' + (x === c ? " selected" : "") + ">" + e(x.k) + "</option>"; }).join("") + "</select>" +
+      (ed ? '<form class="gm-wed" data-id="' + e(c.id) + '"><div class="field"><label for="wed-k">제목</label><input id="wed-k" value="' + e(c.k) + '"></div><div class="field"><label for="wed-md">글 (마크다운)</label><textarea id="wed-md" rows="28" spellcheck="false">' + e(c.md) + '</textarea></div><div class="gm-actions"><button type="submit" class="btn small primary">저장</button><button type="button" class="btn small" data-act="w-cancel">그만두기</button>' +
+        (old && !c.add ? '<button type="button" class="btn small" data-act="w-back" data-id="' + e(c.id) + '">처음 글로 되돌리기</button>' : "") + '<button type="button" class="btn small gm-del" data-act="w-del" data-id="' + e(c.id) + '">이 글 빼기</button><span class="gm-saved" aria-live="polite"></span></div></form>'
+        : '<header class="page-head"><h1>' + e(c.k) + '</h1><p><button type="button" class="btn small" data-act="w-edit" data-id="' + e(c.id) + '">고치기</button>' + (old ? ' <small class="gm-st">고친 글</small>' : "") + (cut.length ? ' <button type="button" class="btn small" data-act="w-restore">뺀 글 ' + cut.length + "개 되살리기</button>" : "") + '</p></header><article class="lore-doc">' + WX_LOREKIT.md(c.md) + "</article>") + "</div></div>";
   }
   function drawBody() {
     if (!q("#gm-tabs")) return;
     drawTabs();
     var body = q("#gm-body");
     var msg = GM.err ? '<p class="hint gm-err">' + e(GM.err) + "</p>" : !GM.giboReady && !GM.gibo.length ? '<p class="hint">불러오는 중…</p>' : "";
-    if (GM.tab === "gibo") body.innerHTML = msg + giboFilters() + '<div id="gm-list"></div>';
-    else if (GM.tab === "prize") body.innerHTML = msg + prizeFilters() + '<div id="gm-list"></div>';
+    if (GM.tab === "gibo") body.innerHTML = msg + giboFilters() + '<p><button type="button" class="btn small" data-act="gibo-add">기보 추가</button></p><div id="gm-list"></div>';
+    else if (GM.tab === "prize") body.innerHTML = msg + prizeFilters() + '<p><button type="button" class="btn small" data-act="gibo-add">프라이즈 추가</button></p><div id="gm-list"></div>';
     else if (GM.tab === "npc") body.innerHTML = msg + '<div class="gm-bar"><div class="field"><label for="gm-nq">찾기</label><input id="gm-nq" type="search" data-gf="nq" value="' + e(GM.f.nq || "") + '" placeholder="이름·소속·역할"></div>' + npcFilters() + '<button type="button" class="btn small" data-act="npc-add">NPC 추가</button></div><div id="gm-list"></div>';
     else if (GM.tab === "world") { body.innerHTML = worldView(); [].forEach.call(body.querySelectorAll(".lore-doc"), function (d) { WX_LOREKIT.wrap(d); WX_LOREKIT.decorate(d); }); return; }
     else if (GM.tab === "enemy") body.innerHTML = msg + '<div id="gm-list"></div>';
@@ -410,7 +428,7 @@
     if (GM.tab === "gibo") box.innerHTML = giboList();
     else if (GM.tab === "prize") box.innerHTML = prizeList();
     else if (GM.tab === "npc") box.innerHTML = npcList();
-    else if (GM.tab === "enemy") { if (window.WX_ENEMY) WX_ENEMY.draw(box, { DB: DB, COL_N: COL_N, GM: GM, go: function (tab, id) { GM.tab = tab; GM.open = id; drawBody(); } }); }
+    else if (GM.tab === "enemy") { if (window.WX_ENEMY) WX_ENEMY.draw(box, { DB: DB, COL_N: COL_N, GM: GM, saveEd: saveEd, dropEd: dropEd, go: function (tab, id) { GM.tab = tab; GM.open = id; drawBody(); } }); }
     else box.innerHTML = dungeonList();
   }
 
@@ -446,11 +464,16 @@
   function npcOpts(cur) {
     return '<option value="">없음</option>' + GM.npc.map(function (n) { return '<option value="' + e(n.id) + '"' + (n.id === cur ? " selected" : "") + ">" + e(n.n) + (n.g ? " · " + e(n.g) : "") + "</option>"; }).join("");
   }
+  function rowsOf(t, min) { t = String(t || ""); return Math.min(22, Math.max(min, t.split("\n").reduce(function (n, l) { return n + Math.max(1, Math.ceil(l.length / 60)); }, 0) + 1)); }
   function giboEditor(r) {
     var m = mapById(r.map);
     return '<form class="gm-ed" data-kind="gibo" data-id="' + e(r.id) + '">' +
-      '<div class="gm-text"><p>' + e(r.e) + '</p>' + (r.d ? '<p class="lore">' + e(r.d) + "</p>" : "") + "</div>" +
       '<div class="gm-grid">' +
+      '<div class="field"><label for="ed-n">이름</label><input id="ed-n" data-ed="n" value="' + e(r.n || "") + '"></div>' +
+      '<div class="field"><label for="ed-cat">분류</label><select id="ed-cat" data-ed="cat">' + uniq(CAT_ORDER.concat(GM.gibo.map(function (x) { return x.cat; }))).map(function (v) { return "<option" + (v === r.cat ? " selected" : "") + ">" + e(v) + "</option>"; }).join("") + "</select></div>" +
+      '<div class="field"><label for="ed-src">획득처</label><input id="ed-src" data-ed="src" list="ed-srcs" value="' + e(r.src || "") + '"><datalist id="ed-srcs">' + uniq(GM.gibo.map(function (x) { return x.src; })).map(function (v) { return '<option value="' + e(v) + '">'; }).join("") + "</datalist></div>" +
+      '<div class="field wide"><label for="ed-e">효과</label><textarea id="ed-e" class="grow" data-ed="e" rows="' + rowsOf(r.e, 2) + '">' + e(r.e || "") + "</textarea></div>" +
+      '<div class="field wide"><label for="ed-d">내력</label><textarea id="ed-d" class="grow" data-ed="d" rows="' + rowsOf(r.d, 3) + '">' + e(r.d || "") + "</textarea></div>" +
       '<div class="field"><label for="ed-st">상태</label><select id="ed-st" data-ed="status">' + STATUS.map(function (s) { return "<option" + (s === (r.status || "미정") ? " selected" : "") + ">" + s + "</option>"; }).join("") + "</select></div>" +
       '<div class="field"><label for="ed-map">지도</label><select id="ed-map" data-ed="map">' + mapOpts(r.map) + "</select></div>" +
       '<div class="field"><label for="ed-zone">구역</label><select id="ed-zone" data-ed="zone">' + zoneOpts(r.map, r.zone) + "</select></div>" +
@@ -459,7 +482,7 @@
       (isPrize(r) ? '<div class="field"><label for="ed-story">이야기</label><input id="ed-story" data-ed="story" value="' + e(r.story || "") + '" placeholder="예: 이야기 이름"></div>' : "") +
       '<div class="field wide"><label for="ed-memo">메모</label><textarea id="ed-memo" data-ed="memo" rows="2" placeholder="단서, 지키는 자, 얻는 조건">' + e(r.memo || "") + "</textarea></div>" +
       "</div>" +
-      '<div class="gm-actions"><button type="submit" class="btn small">저장</button>' + (m ? '<a class="btn small" href="' + mapHref(m) + '">강호도에서 보기</a>' : "") + '<span class="gm-saved" aria-live="polite">' + (GM.saved === r.id ? "저장했어요" : "") + '</span></div></form>';
+      '<div class="gm-actions"><button type="submit" class="btn small">저장</button>' + (m ? '<a class="btn small" href="' + mapHref(m) + '">강호도에서 보기</a>' : "") + '<button type="button" class="btn small gm-del" data-act="gibo-del" data-id="' + e(r.id) + '">삭제</button><span class="gm-saved" aria-live="polite">' + (GM.saved === r.id ? "저장했어요" : "") + '</span></div></form>';
   }
 
   function npcList() {
@@ -524,7 +547,7 @@
       '<div class="field wide"><label for="ed-loot">전과</label><input id="ed-loot" data-ed="loot" value="' + e(n.loot || "") + '" placeholder="쓰러뜨리면 얻는 것: 보급품·엽전·기보·경험치"></div>' +
       '<div class="field wide"><label for="ed-memo">메모</label><textarea id="ed-memo" class="grow" data-ed="memo" rows="' + Math.min(22, Math.max(3, Math.ceil(String(n.memo || "").length / 60))) + '" placeholder="성격, 목적, 관계, 진상">' + e(n.memo || "") + "</textarea></div>" +
       '<input type="hidden" data-ed="sheet" value="' + e(sheetStr(n)) + '">' +
-      '</div><p class="hint">위협도 ' + (t ? "<b>" + t + "</b>" : "—") + " · 소지 기보는 기보 탭에서 \"소지 NPC\"로 정해요.</p>" +
+      '</div>' + (window.WX_ENEMY && WX_ENEMY.fields ? (n.enemy ? WX_ENEMY.fields(n.enemy) : '<p><button type="button" class="btn small" data-act="npc-en" data-id="' + e(n.id) + '">고유 효과·이능 붙이기</button></p>') : "") + '<p class="hint">위협도 ' + (t ? "<b>" + t + "</b>" : "—") + " · 소지 기보는 기보 탭에서 \"소지 NPC\"로 정해요.</p>" +
       '<div class="gm-sheet"><div class="gm-sheet-h"><span class="lbl">무공 시트 (무인·두목)</span>' +
       (N ? '<button type="button" class="btn small" data-act="npc-roll" data-id="' + e(n.id) + '">주사위로 만들기</button>' : "") +
       '<button type="button" class="btn small" data-act="npc-paste" data-id="' + e(n.id) + '">인물지 코드 붙여넣기</button>' +
@@ -533,6 +556,11 @@
       (sh && N ? '<div class="sheet gm-npc-sheet">' + N.head(sh) + N.body(sh) + "</div>" : '<p class="hint">인물지와 같은 시트를 붙일 수 있어요. 경지·소속에 맞춰 주사위로 만들거나, 인물지에서 만든 캐릭터 코드를 붙여넣으세요. 고친 뒤에는 저장을 누르세요.</p>') + "</div>" +
       '<div class="gm-actions"><button type="submit" class="btn small">저장</button>' + (m ? '<a class="btn small" href="' + mapHref(m) + '">강호도에서 보기</a>' : "") +
       '<button type="button" class="btn small gm-del" data-act="npc-del" data-id="' + e(n.id) + '">삭제</button><span class="gm-saved" aria-live="polite">' + (GM.saved === n.id ? "저장했어요" : "") + '</span></div></form>';
+  }
+  /* 아직 저장하지 않은 칸을 기억해 두고 다시 그린다 */
+  function keepForm(form, n) {
+    [].forEach.call(form.querySelectorAll("[data-ed]"), function (el) { n[el.dataset.ed] = el.value; });
+    if (n.enemy && window.WX_ENEMY && WX_ENEMY.read && q("[data-e]", form)) n.enemy = WX_ENEMY.read(form, n.enemy);
   }
   function setSheet(id, c) {
     var form = document.querySelector('form.gm-ed[data-id="' + id + '"]'); if (!form) return;
@@ -549,7 +577,7 @@
   /* 던전 정리: 층 많은 순 → 구역 많은 순 → 난이도(나오는 에너미의 가장 높은 경지) 높은 순 */
   window.WX_DG_INFO = function (d) {
     var o = { f: 0, z: 0, lv: "", r: 99 }; if (!d || !d.floors) return o;
-    var names = (window.WX_EN_SEED || []).map(function (x) { return [x.n.replace(/\(.*$/, "").trim(), x.lv]; }).filter(function (p) { return p[0].length >= 2; }).map(function (p) { return [new RegExp("(^|[\\s,.:])" + p[0].replace(/\s*틀$/, "") + "(?=[\\s(,×.]|$)"), p[1]]; });
+    var names = ((window.WX_ENEMY && WX_ENEMY.catalog) || window.WX_EN_SEED || []).map(function (x) { return [x.n.replace(/\(.*$/, "").trim(), x.lv]; }).filter(function (p) { return p[0].length >= 2; }).map(function (p) { return [new RegExp("(^|[\\s,.:])" + p[0].replace(/\s*틀$/, "") + "(?=[\\s(,×.]|$)"), p[1]]; });
     o.f = d.floors.length;
     d.floors.forEach(function (f) { o.z += f.zones.length; f.zones.forEach(function (z) {
       var t = (z.foes || "") + " " + (z.k === "보스" ? z.e || "" : "");
@@ -610,8 +638,23 @@
     if (GM.tab === "dungeon" && window.WX_DG && WX_DG.onClick(ev)) return;
     var b = ev.target.closest("[data-act]"); if (!b) return;
     var act = b.dataset.act;
-    if (act === "world") { ev.preventDefault(); GM.world = b.dataset.id; drawBody(); window.scrollTo(0, 0); return; }
+    if (/^w-/.test(act) && worldClick(act, b)) { ev.preventDefault(); return; }
+    if (act === "world") { GM.wed = ""; ev.preventDefault(); GM.world = b.dataset.id; drawBody(); window.scrollTo(0, 0); return; }
     if (act === "open") { GM.open = GM.open === b.dataset.id ? "" : b.dataset.id; confirmDel = ""; GM.saved = ""; drawList(); return; }
+    if (act === "gibo-add") {
+      if (!DB) return;
+      var gr = DB.collection(COL_G).doc("g" + Date.now().toString(36)), pz = GM.tab === "prize"; b.disabled = true;
+      gr.set({ n: pz ? "새 프라이즈" : "새 기보", cat: pz ? "프라이즈" : "기보", src: "", e: "", d: "", status: "미정", map: "", zone: "", holder: "", pool: "", memo: "", no: GM.gibo.reduce(function (m, x) { return Math.max(m, x.no || 0); }, 0) + 1, dv: window.WX_GIBO_DV || 1 })
+        .then(function () { GM.open = "g:" + gr.id; GM.f = {}; drawBody(); var el = document.querySelector('form.gm-ed[data-id="' + gr.id + '"]'); if (el) el.scrollIntoView({ block: "center" }); }).catch(function (err) { alert0(b, "추가하지 못했어요 (" + (err && err.code || "오류") + ")"); }).then(function () { b.disabled = false; });
+      return;
+    }
+    if (act === "gibo-del") {
+      var gid = b.dataset.id, g0 = GM.gibo.filter(function (x) { return x.id === gid; })[0]; if (!g0) return;
+      if (confirmDel !== gid) { confirmDel = gid; b.textContent = "한 번 더 누르면 삭제"; return; }
+      DB.collection("gmbak").doc("cut-" + gid).set(g0).catch(function () { }).then(function () { return saveEd("x-" + gid, { n: g0.n }); }).then(function () { return DB.collection(COL_G).doc(gid).delete(); }).then(function () { GM.open = ""; confirmDel = ""; if (window.toast) toast("지웠어요. 원본은 gmbak에 남겨 뒀어요"); })
+        .catch(function (err) { alert0(b, "삭제하지 못했어요 (" + (err && err.code || "오류") + ")"); });
+      return;
+    }
     if (act === "npc-add") {
       if (!DB) return;
       var ref = DB.collection(COL_N).doc("n" + Date.now().toString(36));
@@ -634,23 +677,54 @@
       catch (x) { alert0(b, "코드를 읽지 못했어요. 인물지의 캐릭터 코드 전체를 붙여넣었는지 확인하세요"); }
       return;
     }
+    if (act === "npc-en") { var n5 = npcById(b.dataset.id); if (!n5) return; keepForm(b.closest("form"), n5); n5.enemy = { kind: "", abil: [], uniq: null, own: "", loot: n5.loot || "", lore: "", mg: "" }; drawList(); return; }
+    if (act === "en-abadd" || act === "en-abdel" || act === "en-abup") {
+      var f6 = b.closest("form"), n6 = f6 && npcById(f6.dataset.id); if (!n6) return; keepForm(f6, n6);
+      var ab = n6.enemy.abil = n6.enemy.abil || [], ix = Number(b.dataset.i);
+      if (act === "en-abadd") ab.push({ n: "새 이능", t: "공격", r: "1", c: "1", e: "접근전 1점. 《보법》으로 회피." }); else if (act === "en-abdel") ab.splice(ix, 1); else if (ix > 0) ab.splice(ix - 1, 0, ab.splice(ix, 1)[0]);
+      drawList(); var s6 = q(".gm-saved", document.querySelector('form.gm-ed[data-id="' + n6.id + '"]')); if (s6) s6.textContent = "저장을 눌러야 남아요"; return;
+    }
     if (act === "npc-unsheet") { setSheet(b.dataset.id, null); return; }
     if (act === "npc-ccf") { var n4 = npcById(b.dataset.id), c4 = n4 && sheetOf(n4); if (c4 && window.WX_CCF) { c4 = JSON.parse(JSON.stringify(c4)); if (!c4.name) c4.name = n4.n || ""; WX_CCF.copyPiece(c4); } return; }
     if (act === "npc-open") { var n3 = npcById(b.dataset.id), c3 = n3 && sheetOf(n3); if (c3 && window.WX_NPC) WX_NPC.toBuilder(c3); return; }
     if (act === "npc-del") {
       var id = b.dataset.id;
       if (confirmDel !== id) { confirmDel = id; b.textContent = "한 번 더 누르면 삭제"; return; }
-      DB.collection(COL_N).doc(id).delete().then(function () { GM.open = ""; confirmDel = ""; })
+      var nd = npcById(id);
+      (nd ? DB.collection("gmbak").doc("cut-" + id).set(nd).catch(function () { }) : Promise.resolve()).then(function () { return saveEd("x-" + id, { n: nd && nd.n || "" }); }).then(function () { return DB.collection(COL_N).doc(id).delete(); }).then(function () { GM.open = ""; confirmDel = ""; })
         .catch(function (err) { alert0(b, "삭제하지 못했어요 (" + (err && err.code || "오류") + ")"); });
     }
   }
   function alert0(el, msg) { var s = el.closest("form") ? q(".gm-saved", el.closest("form")) : null; if (s) s.textContent = msg; else if (window.toast) toast(msg); }
+  function worldClick(act, b) {
+    if (act === "w-edit") { GM.wed = b.dataset.id; drawBody(); return true; }
+    if (act === "w-cancel") { GM.wed = ""; drawBody(); return true; }
+    if (act === "w-add") { var k = "w-n" + Date.now().toString(36); saveEd(k, { k: "새 글", md: "", add: true }).then(function () { GM.world = GM.wed = k; drawBody(); }); return true; }
+    if (act === "w-back") { dropEd(b.dataset.id).then(function () { GM.wed = ""; drawBody(); if (window.toast) toast("처음 글로 되돌렸어요"); }); return true; }
+    if (act === "w-del") {
+      var c = worldList().filter(function (x) { return x.id === b.dataset.id; })[0]; if (!c) return true;
+      if (confirmDel !== c.id) { confirmDel = c.id; b.textContent = "한 번 더 누르면 뺌"; return true; }
+      saveEd(c.id, { k: c.k, md: c.md, add: !!c.add, del: true }).then(function () { GM.wed = GM.world = confirmDel = ""; drawBody(); }); return true;
+    }
+    if (act === "w-restore") {
+      Promise.all(Object.keys(GM.ed).filter(function (k) { return /^w-/.test(k) && GM.ed[k].del; }).map(function (k) { var o = Object.assign({}, GM.ed[k]); delete o.del; return saveEd(k, o); })).then(function () { drawBody(); }); return true;
+    }
+    return false;
+  }
   function onSubmit(ev) {
+    var wf = ev.target.closest("form.gm-wed");
+    if (wf) {
+      ev.preventDefault(); var wid = wf.dataset.id, o0 = (GM.ed && GM.ed[wid]) || {}, ws = q(".gm-saved", wf); ws.textContent = "저장하는 중…";
+      saveEd(wid, { k: q("#wed-k", wf).value.trim() || "이름 없는 글", md: q("#wed-md", wf).value, add: !!o0.add }).then(function () { GM.wed = ""; drawBody(); if (window.toast) toast("글을 저장했어요"); }).catch(function (err) { ws.textContent = "저장하지 못했어요 (" + (err && err.code || "오류") + ")"; });
+      return;
+    }
     var form = ev.target.closest("form.gm-ed"); if (!form) return;
     ev.preventDefault();
     if (!DB) return;
     var data = {};
     [].forEach.call(form.querySelectorAll("[data-ed]"), function (el) { data[el.dataset.ed] = el.value; });
+    if (form.dataset.kind === "npc") { var n7 = npcById(form.dataset.id); if (n7 && n7.enemy && window.WX_ENEMY && WX_ENEMY.read && q("[data-e]", form)) data.enemy = JSON.parse(JSON.stringify(Object.assign({}, WX_ENEMY.read(form, n7.enemy), { loot: data.loot }))); }
+    else { var g7 = GM.gibo.filter(function (x) { return x.id === form.dataset.id; })[0]; data.dv = Math.max(window.WX_GIBO_DV || 1, g7 && g7.dv || 0); }
     var col = form.dataset.kind === "npc" ? COL_N : COL_G, btn = q("button[type=submit]", form), saved = q(".gm-saved", form);
     btn.disabled = true; saved.textContent = "저장하는 중…"; GM.saved = "";
     DB.collection(col).doc(form.dataset.id).update(data).then(function () { GM.saved = form.dataset.id; var s2 = q(".gm-saved", document.querySelector('form.gm-ed[data-id="' + form.dataset.id + '"]') || form); if (s2) s2.textContent = "저장했어요"; })
