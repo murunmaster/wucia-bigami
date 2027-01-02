@@ -148,7 +148,7 @@
   function card(x, pc, src) {
     if (ED && src === "c:" + ED.id) return edForm();
     var t = threatOf(x, pc), tn = tnOf(x);
-    return '<article class="en-card"' + (src.indexOf("c:") === 0 ? ' data-cid="' + e(src.slice(2)) + '"' : "") + '><div class="en-h"><b>' + e(x.n) + '</b><span class="gm-meta">' + e([x.kind, x.lv, x.grade].filter(Boolean).join(" · ")) + (x.set ? " · " + e(x.set) : "") + (x.where ? " · " + e(x.where) : "") + '</span><span class="en-t">' + (x._ed ? '<small class="gm-st">고침</small> ' : "") + "위협도 " + t + "</span></div>" +
+    return '<article class="en-card"' + (src.indexOf("c:") === 0 ? ' data-cid="' + e(src.slice(2)) + '"' : "") + ">" + (window.WX_ART && src !== "mk" ? WX_ART.pic(src.indexOf("c:") === 0 ? x.id : x.art || x._id, x.n, "c") : "") + '<div class="en-h"><b>' + e(x.n) + '</b><span class="gm-meta">' + e([x.kind, x.lv, x.grade].filter(Boolean).join(" · ")) + (x.set ? " · " + e(x.set) : "") + (x.where ? " · " + e(x.where) : "") + '</span><span class="en-t">' + (x._ed ? '<small class="gm-st">고침</small> ' : "") + "위협도 " + t + "</span></div>" +
       '<p class="en-stat">생명력 <b>' + e(hpText(x, pc)) + "</b>" + (tn ? " · 목표치 <b>" + tn + "</b>" : " · 특기는 PC처럼") + (x.grade === "이물" ? " · 공력 1d6" : "") + (x.kind === "괴력난신" ? " · 감정 불가 · 공격 성공 시 마기 1" : "") + (x.grade === "두목" ? " · 오의 +1 · 공격 무공 2개" : "") + "</p>" +
       (x.uniq ? '<p class="en-uniq"><span class="lbl">고유</span> <b>' + e(x.uniq.n) + "</b> " + e(x.uniq.e) + "</p>" : "") +
       (x.own ? '<p class="en-uniq"><span class="lbl">구역의 주인</span> ' + e(x.own) + "</p>" : "") +
@@ -160,7 +160,7 @@
       '<div class="gm-actions">' +
       '<button type="button" class="btn small" data-en="enc-add" data-src="' + src + '">전투 짜기에 넣기</button>' +
       (src.indexOf("c:") === 0 ? '<button type="button" class="btn small primary" data-en="ed" data-src="' + src + '">고치기</button><button type="button" class="btn small" data-en="to-maker" data-src="' + src + '">메이커로 불러오기</button><button type="button" class="btn small" data-en="to-npc" data-src="' + src + '">서고 NPC로 넣기</button>' : '<button type="button" class="btn small" data-en="open-npc" data-src="' + src + '">NPC 탭에서 고치기</button>') +
-      '<button type="button" class="btn small" data-en="copy" data-src="' + src + '">글로 복사</button></div></article>';
+      '<button type="button" class="btn small" data-en="copy" data-src="' + src + '">글로 복사</button>' + (window.WX_ART && src !== "mk" ? '<button type="button" class="btn small" data-artopen="' + e(src.indexOf("c:") === 0 ? x.id : x.art || x._id) + '" data-nm="' + e(x.n) + '">그림</button>' : "") + "</div></article>";
   }
 
   function savedList(ctx) {
@@ -171,7 +171,7 @@
       if (Number(n.tn)) x.tn = Number(n.tn);
       if (!x.kind) x.kind = n.grade === "이물" ? "괴력난신" : "";
       if (!x.lore && !n.enemy) x.gm = n.memo;
-      x._id = n.id; return x;
+      x._id = n.id; x.art = n.enemy && n.enemy.cat && !(window.WX_ART && WX_ART.has(n.id)) ? n.enemy.cat : n.id; return x;
     });
   }
   function findSrc(src, ctx) {
@@ -368,6 +368,6 @@
     catalog: CAT,
     load: function (list) { BASE = list || []; merge(); },
     edits: function (ed) { MODS = ed || {}; merge(); },
-    fields: fields, read: read, hpOf: hpOf, tnOf: tnOf
+    fields: fields, read: read, hpOf: hpOf, tnOf: tnOf, list: function () { return CAT; }
   };
 })();

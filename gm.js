@@ -111,7 +111,7 @@
   function edKey(t) { var h = 5381; for (var i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36); }
 
   function gmStart(db, key) {
-    if (DB || !db || !key) return; DB = db; KEY = key; COL_G = "gmg-" + key; COL_N = "gmn-" + key;
+    if (DB || !db || !key) return; DB = db; KEY = key; COL_G = "gmg-" + key; COL_N = "gmn-" + key; if (window.WX_ART) WX_ART.start(db);
     var t = setTimeout(function () { if (!GM.giboReady) { GM.err = "자료를 아직 불러오지 못했어요. 연결이 느릴 수 있어요."; redraw(); } }, 10000);
     db.collection(COL_G).onSnapshot(function (s) {
       var all = s.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
@@ -485,6 +485,8 @@
       '<div class="gm-actions"><button type="submit" class="btn small">저장</button>' + (m ? '<a class="btn small" href="' + mapHref(m) + '">강호도에서 보기</a>' : "") + '<button type="button" class="btn small gm-del" data-act="gibo-del" data-id="' + e(r.id) + '">삭제</button><span class="gm-saved" aria-live="polite">' + (GM.saved === r.id ? "저장했어요" : "") + '</span></div></form>';
   }
 
+  /* 에너미 목록에서 옮겨 온 NPC는 제 그림이 없으면 목록의 그림을 쓴다 */
+  function artId(n) { return n.enemy && n.enemy.cat && !(window.WX_ART && WX_ART.has(n.id)) ? n.enemy.cat : n.id; }
   function npcList() {
     var t = (GM.f.nq || "").trim();
     var F = GM.f, rows = GM.npc.filter(function (n) {
@@ -497,8 +499,8 @@
     return '<p class="count">' + rows.length + "명 · 대분류 → 소속 → 경지 순</p>" + '<div class="gm-rows">' + npcSorted(rows).map(function (x) {
       var n = x.n, open = GM.open === "n:" + n.id, m = mapById(n.map), key = [x.s.big, x.s.sub, n.lv || "경지 미정"], hd = heads(prevN, key, ["h3", "h4", "h5"]); prevN = key;
       var held = GM.gibo.filter(function (r) { return r.holder === n.id; }).map(function (r) { return r.n; });
-      return hd + '<article class="gm-row' + (open ? " open" : "") + '"><button type="button" class="gm-head" data-act="open" data-id="n:' + n.id + '" aria-expanded="' + open + '">' +
-        "<b>" + e(n.n || "(이름 없음)") + "</b>" + '<span class="gm-meta">' + e(n.g || "") + (n.role ? " · " + e(n.role) : "") + (n.lv || n.grade ? ' <small class="gm-st">' + e([n.lv, n.grade].filter(Boolean).join(" ")) + (n.sheet ? " · 시트" : "") + "</small>" : "") + "</span>" +
+      return hd + '<article class="gm-row' + (open ? " open" : "") + '"><button type="button" class="gm-head art" data-act="open" data-id="n:' + n.id + '" aria-expanded="' + open + '">' +
+        (window.WX_ART ? WX_ART.pic(artId(n), n.n, "s in") : "<span></span>") + "<b>" + e(n.n || "(이름 없음)") + "</b>" + '<span class="gm-meta">' + e(n.g || "") + (n.role ? " · " + e(n.role) : "") + (n.lv || n.grade ? ' <small class="gm-st">' + e([n.lv, n.grade].filter(Boolean).join(" ")) + (n.sheet ? " · 시트" : "") + "</small>" : "") + "</span>" +
         '<span class="gm-where">' + e(m ? m.name + (n.zone ? " · " + zoneName(m, n.zone) : "") : "떠돎") + "</span>" +
         '<span class="gm-st">' + (held.length ? e(held.join(" · ")) : "") + "</span></button>" + (open ? npcEditor(n) : "") + "</article>";
     }).join("") + "</div>";
@@ -524,7 +526,7 @@
     return c;
   }
   /* 전투 시뮬에 NPC 시트를 건넨다(서고를 연 사람만) */
-  window.WX_GM_NPCS = function () { return !DB ? [] : GM.npc.map(function (n) { return { id: n.id, n: n.n, lv: n.lv, grade: n.grade, c: sheetOf(n) }; }).filter(function (x) { return x.c; }); };
+  window.WX_GM_NPCS = function () { return !DB ? [] : GM.npc.map(function (n) { return { id: n.id, n: n.n, lv: n.lv, grade: n.grade, art: artId(n), c: sheetOf(n) }; }).filter(function (x) { return x.c; }); };
   function guessSchool(g) {
     var G = window.WX_NPC && WX_NPC.groups; if (!G || !g) return {};
     for (var k in G) { if (k === g) return { group: k }; for (var s in G[k].schools) if (s === g || s.indexOf(g) >= 0 || g.indexOf(s) >= 0) return { group: k, school: s }; }
@@ -532,7 +534,7 @@
   }
   function npcEditor(n) {
     var m = mapById(n.map), sh = sheetOf(n), N = window.WX_NPC, t = threat(n);
-    return '<form class="gm-ed" data-kind="npc" data-id="' + e(n.id) + '"><div class="gm-grid">' +
+    return '<form class="gm-ed" data-kind="npc" data-id="' + e(n.id) + '">' + (window.WX_ART ? '<div class="gm-arts">' + WX_ART.pic(artId(n), n.n, "l") + '<span class="gm-tkp" data-art="' + e(artId(n)) + '" data-ak="t" data-alt="토큰"></span><button type="button" class="btn small" data-artopen="' + e(artId(n)) + '" data-nm="' + e(n.n || "") + '">전신 보기·그림 바꾸기</button></div>' : "") + '<div class="gm-grid">' +
       '<div class="field"><label for="ed-n">이름</label><input id="ed-n" data-ed="n" value="' + e(n.n || "") + '"></div>' +
       '<div class="field"><label for="ed-g">소속</label><input id="ed-g" data-ed="g" value="' + e(n.g || "") + '"></div>' +
       '<div class="field"><label for="ed-role">역할</label><input id="ed-role" data-ed="role" value="' + e(n.role || "") + '"></div>' +

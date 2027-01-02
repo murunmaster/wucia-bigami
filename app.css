@@ -1183,3 +1183,36 @@ textarea.grow { field-sizing: content; min-height: 4.5em; max-height: 75vh; }
 .gm-wed{display:grid;gap:12px}
 .gm-wed input,.gm-wed textarea{width:100%;box-sizing:border-box}
 .gm-wed textarea{font-size:.95rem;line-height:1.7}
+
+/* 서고 그림 — 초상·전신·토큰 */
+.gm-pic{display:block;padding:0;border:1px solid var(--line);border-radius:6px;background:var(--paper);cursor:zoom-in;overflow:hidden;position:relative}
+.gm-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.gm-pic.none{border-style:dashed;cursor:pointer}
+.gm-pic.none::after{content:"+";position:absolute;inset:0;display:grid;place-items:center;color:var(--ink);opacity:.35}
+.gm-pic.s{width:44px;height:44px}
+.gm-pic.l{width:112px;height:112px}
+.gm-pic.c{width:104px;height:104px;float:left;margin:0 .9rem .5rem 0}
+.gm-pic.c.none{display:none}
+.en-card{display:flow-root}
+.en-card .en-h{display:flex}
+.en-card .tablewrap,.en-card .gm-actions{clear:both}
+.gm-head.art{grid-template-columns:44px minmax(8em,1.2fr) minmax(7em,1fr) minmax(8em,1.6fr) auto;align-items:center}
+.gm-arts{display:flex;gap:12px;align-items:flex-end;margin:0 0 12px;flex-wrap:wrap}
+.gm-tkp{width:92px;height:92px;display:block}
+.gm-tkp img{width:100%;height:100%;display:block}
+.gm-tkp.none{display:none}
+.gm-lb{position:fixed;inset:0;z-index:90;background:rgba(20,16,26,.72);display:grid;place-items:center;padding:16px;overflow:auto}
+.gm-lbx{display:flex;gap:18px;max-width:min(880px,100%);background:var(--paper-2);border:1px solid var(--line);border-radius:10px;padding:16px;max-height:calc(100vh - 32px);overflow:auto}
+.gm-lbf{flex:0 1 auto;min-width:200px;min-height:200px}
+.gm-lbf.none{min-width:0;min-height:0}
+.gm-lbf img{display:block;max-width:100%;max-height:calc(100vh - 70px);border-radius:6px}
+.gm-lbs{flex:0 0 220px}
+.gm-lbs b{font-size:1.2rem}
+.gm-lbt{display:flex;gap:10px;margin:10px 0}
+.gm-lbt>div{width:100px;height:100px}
+.gm-lbt>div.none{display:none}
+.gm-lbt img{width:100%;height:100%;object-fit:contain;border-radius:6px}
+@media (max-width:640px){.gm-head.art{grid-template-columns:44px 1fr auto}.gm-head.art .gm-meta,.gm-head.art .gm-where{grid-column:2/-1}.gm-lbx{flex-direction:column}.gm-lbs{flex:none}.gm-lbf img{max-height:60vh}.gm-pic.c{width:80px;height:80px}}
+.gm-lbs label{display:inline-block;margin:0 4px 6px 0;white-space:nowrap}
+.gm-head .gm-st:empty{display:none}
+.gm-pic.s img{transform:scale(1.45);transform-origin:50% 40%}

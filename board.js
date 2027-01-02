@@ -21,6 +21,22 @@
   function toks() { return R && R.tk ? Object.keys(R.tk).map(function (id) { return Object.assign({ id: id }, R.tk[id]); }) : []; }
   function tok(id) { return R && R.tk && R.tk[id] ? Object.assign({ id: id }, R.tk[id]) : null; }
   function ref() { return DB.collection("rooms").doc(RID); }
+  /* ── 말 그림 ── 방 문서가 무거워지지 않게 rooms/<방>-im 문서에 따로 둔다: {k:"im", gm, im:{열쇠:그림}}. 말은 열쇠(ai)만 든다 */
+  var IMG = {}, IMX = false, unI = null;
+  function imRef() { return DB.collection("rooms").doc(RID + "-im"); }
+  function imKey(id) { return "a" + String(id).replace(/[^A-Za-z0-9]/g, "_"); }
+  function saveIm(key, url) {
+    if (!url || IMG[key] === url) return Promise.resolve();
+    var all = Object.assign({}, IMG), sz = 0; all[key] = url; Object.keys(all).forEach(function (k) { sz += all[k].length; });
+    if (sz > 850000) { var use = {}; use[key] = 1; toks().forEach(function (t) { if (t.ai) use[t.ai] = 1; }); Object.keys(all).forEach(function (k) { if (!use[k]) delete all[k]; }); IMX = false; }   /* 안 쓰는 그림을 버리고 새로 쓴다 */
+    IMG = all; var u = {}; u["im." + key] = url;
+    return (IMX ? imRef().update(u) : imRef().set({ k: "im", gm: ME.id, im: all })).then(function () { IMX = true; draw(true); }).catch(function (err) { toast("그림을 올리지 못했어요 (" + (err && err.code || "오류") + ")"); });
+  }
+  /* 서고 그림에서 토큰을 가져와 올리고 말에 달 열쇠를 돌려준다 */
+  function artTok(id) { if (!id || !window.WX_ART || !WX_ART.has(id)) return Promise.resolve(""); return WX_ART.get(id, "t").then(function (u) { if (!u) return ""; saveIm(imKey(id), u); return imKey(id); }).catch(function () { return ""; }); }
+  /* 인물지 초상은 둥글게 오려 쓴다 */
+  function roundPic(url) { return new Promise(function (res) { var im = new Image(); im.onerror = function () { res(""); }; im.onload = function () { var z = 168, cv = document.createElement("canvas"); cv.width = cv.height = z; var c = cv.getContext("2d"), s = Math.min(im.naturalWidth, im.naturalHeight), r = 64, y = z - r - 8; c.beginPath(); c.arc(z / 2, y, r, 0, 7); c.fillStyle = "#fffcf4"; c.fill(); c.save(); c.beginPath(); c.arc(z / 2, y, r - 5, 0, 7); c.clip(); c.drawImage(im, (im.naturalWidth - s) / 2, 0, s, s, z / 2 - r, y - r, r * 2, r * 2); c.restore(); var o = cv.toDataURL("image/webp", .84); res(/^data:image\/webp/.test(o) ? o : cv.toDataURL("image/png")); }; im.src = url; }); }
+  function imgOf(k) { var u = k.ai && IMG[k.ai]; return u && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(u) ? u : ""; }
   function up(o) { if (JEM && o) { o["tk." + JEM + ".em"] = null; JEM = null; } return ref().update(o).catch(function (err) { toast("반영하지 못했어요 (" + (err && err.code || "오류") + ")"); }); }
   function who() { var t = tok(SEL); return (t && ctrl(t) ? t.n : ME.name) || "협객"; }
   function ent(m, k, w) { return { i: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: Date.now(), w: w || who(), m: m, k: k || "" }; }
@@ -331,6 +347,7 @@
   /* ── 그리기 ── */
   function shown() { var g = grid(); if (!isGm()) for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) if (g[y][x] === "T" && !(R.rev || {})[x + "_" + y]) g[y][x] = "."; return g; }
   function boardSvg() {
+    var lab = ""; function lb(x) { lab += x; return ""; }   /* 그림 말의 이름표는 모든 말 위에 얹는다 */
     var f = F(), m = f.parse(R.rows), set = f.setOf(R.set), t = tok(SEL), o = "", mv = MODE && MODE.type === "move", b = null;
     m.g = shown();
     var s = f.svg(m, set, { marks: R.round === 1 && R.phase === "plot" });
@@ -340,21 +357,23 @@
       if (t && mv && !here) { var ok = FREE ? (!T().BLOCK[m.g[y][x]] || isGm()) : b[x + "," + y] != null; if (ok) o += '<rect x="' + (x * C + 6) + '" y="' + (y * C + 6) + '" width="' + (C - 12) + '" height="' + (C - 12) + '" rx="10" fill="#3f9b6a" fill-opacity=".28" stroke="#2c7a51" stroke-width="5" pointer-events="none"/>' + (b ? '<text x="' + (x * C + C - 16) + '" y="' + (y * C + 30) + '" text-anchor="end" font-size="24" fill="#1d5a3a" pointer-events="none">' + b[x + "," + y] + "</text>" : ""); }
       if (MODE && MODE.type === "edit") o += '<rect x="' + (x * C + 3) + '" y="' + (y * C + 3) + '" width="' + (C - 6) + '" height="' + (C - 6) + '" fill="none" stroke="#6d6aa8" stroke-width="3" stroke-dasharray="8 8" pointer-events="none"/>';
     }
-    toks().forEach(function (k) {
+    toks().sort(function (a, b) { return a.y - b.y; }).forEach(function (k) {
       if (k.out) return;
-      var cx = k.x * C + C / 2, cy = k.y * C + C / 2, col = k.s === "B" ? "#a8322d" : "#2f5d8a", sel = k.id === SEL, down = !alive(k), tg = false, note = "", picked = MODE && MODE.tg && MODE.tg.indexOf(k.id) >= 0;
+      var pic = imgOf(k), cx = k.x * C + C / 2, cy = k.y * C + C / 2, col = k.s === "B" ? "#a8322d" : "#2f5d8a", sel = k.id === SEL, down = !alive(k), tg = false, note = "", picked = MODE && MODE.tg && MODE.tg.indexOf(k.id) >= 0;
       if (t && MODE && MODE.type === "skill" && k.id !== t.id) { tg = !whyNot(t, MODE.r, k); var ev = /사격전/.test(MODE.r.e || "") ? T().elev(grid(), t, k) : 0; note = ev > 0 ? "+1 고지" : ev < 0 ? "−1 분지" : ""; }
       o += '<g pointer-events="none" opacity="' + (down ? ".45" : "1") + '">' + (tg ? '<circle cx="' + cx + '" cy="' + cy + '" r="68" fill="' + (picked ? "#e0a800" : "none") + '" fill-opacity=".35" stroke="#e0a800" stroke-width="9" stroke-dasharray="14 8"/>' : "") +
         (myTurn(k) ? '<circle cx="' + cx + '" cy="' + cy + '" r="62" fill="none" stroke="#fff" stroke-width="5"/><circle cx="' + cx + '" cy="' + cy + '" r="62" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-dasharray="6 6"/>' : "") +
+        (pic ? '<ellipse cx="' + cx + '" cy="' + (cy + 40) + '" rx="56" ry="21" fill="' + col + '" fill-opacity=".8" stroke="' + (sel ? "#fff" : "#1a1a1a") + '" stroke-width="' + (sel ? 8 : 3) + '"/><image href="' + pic + '" x="' + (cx - 69) + '" y="' + (cy - 84) + '" width="138" height="138"/>' : "") +
+        (pic ? lb('<text x="' + cx + '" y="' + (cy + 68) + '" text-anchor="middle" font-size="22" font-weight="700" fill="#fff" stroke="#1a1a1a" stroke-width="5" paint-order="stroke">' + e(String(k.n).slice(0, 7)) + " " + (down ? "쓰러짐" : "♥" + lifeLeft(k) + (k.stun ? " 주화" : "")) + "</text>") :
         '<circle cx="' + cx + '" cy="' + cy + '" r="54" fill="' + col + '" stroke="' + (sel ? "#fff" : "#1a1a1a") + '" stroke-width="' + (sel ? 9 : 4) + '"/>' +
         '<text x="' + cx + '" y="' + (cy + 2) + '" text-anchor="middle" font-size="' + (String(k.n).length > 3 ? 26 : 34) + '" font-weight="700" fill="#fff">' + e(String(k.n).slice(0, 4)) + "</text>" +
-        '<text x="' + cx + '" y="' + (cy + 34) + '" text-anchor="middle" font-size="22" fill="#fff">' + (down ? "쓰러짐" : "♥" + lifeLeft(k) + (k.stun ? " 주화" : "")) + "</text>" +
+        '<text x="' + cx + '" y="' + (cy + 34) + '" text-anchor="middle" font-size="22" fill="#fff">' + (down ? "쓰러짐" : "♥" + lifeLeft(k) + (k.stun ? " 주화" : "")) + "</text>") +
         (k.g && (R.phase !== "plot" || (k.gs && hasBg(k, "공명정대"))) ? '<circle cx="' + (cx + 44) + '" cy="' + (cy - 44) + '" r="22" fill="#f4eede" stroke="#1a1a1a" stroke-width="3"/><text x="' + (cx + 44) + '" y="' + (cy - 34) + '" text-anchor="middle" font-size="28" font-weight="700" fill="#1a1a1a">' + k.g + "</text>" : "") +
         (R.phase === "plot" && k.gs ? '<circle cx="' + (cx + 44) + '" cy="' + (cy - 44) + '" r="20" fill="#3f9b6a" stroke="#1a1a1a" stroke-width="3"/><text x="' + (cx + 44) + '" y="' + (cy - 36) + '" text-anchor="middle" font-size="22" fill="#fff">정</text>' : "") +
         ((k.sts || []).length ? '<text x="' + cx + '" y="' + (cy - 60) + '" text-anchor="middle" font-size="20" font-weight="700" fill="#fff" stroke="#1a1a1a" stroke-width="4" paint-order="stroke">' + e(k.sts.join("·")) + "</text>" : "") +
         (note ? '<text x="' + cx + '" y="' + (cy + 74) + '" text-anchor="middle" font-size="20" font-weight="700" fill="#fff" stroke="#1a1a1a" stroke-width="4" paint-order="stroke">' + note + "</text>" : "") + "</g>";
     });
-    return s.replace("</svg>", o + "</svg>");
+    return s.replace("</svg>", o + '<g pointer-events="none">' + lab + "</g></svg>");
   }
   /* 이번 라운드 상태(무공 조건 셈용): 옮긴 칸, 맞음, 맞힌 대상, 기세·표식 */
   function rstate(k) {
@@ -486,7 +505,7 @@
         var eq = sks.filter(function (r) { return r.t === "장비"; }), ogs = ougiOf(t);
         if (eq.length) h += '<details data-keep="eq"><summary class="hint">장비 무공 ' + eq.length + "개(늘 켜져 있음)</summary>" + eq.map(function (r) { return '<p class="hint"><b>' + e(bare(r.n)) + "</b> " + e(r.e || "") + "</p>"; }).join("") + "</details>";
         if (ogs.length) h += '<details data-keep="og"><summary class="hint">오의 ' + ogs.length + "개(나와 GM에게만 보임)</summary>" + ogs.map(function (o, i) { var used = (t.ogu || []).indexOf(o.name) >= 0; return '<button type="button" class="bd-skb' + (used ? " dim" : "") + '" data-og="' + i + '"><b>「' + e(o.name) + "」</b> <small>" + e((o.form || "") + ((o.mods || []).length ? " · " + o.mods.join("·") : "") + (o.skill ? " · 《" + o.skill + "》" : "") + (used ? " · 씀" : "")) + "</small></button>"; }).join("") + '<p class="hint">누르면 이름·형태·지정특기가 기록에 공개되고 효과가 판에 걸립니다. 삼키기·흡의 회복과 격파 판정은 직접 처리하세요.</p></details>';
-        h += '<div class="sheet-actions"><button class="btn small" data-b="place">자리 옮기기(비용 없음)</button>' + (t.jz ? "" : '<button class="btn small" data-b="addjz">종자 세우기</button>' + (/표국/.test(tsc || "") ? '<button class="btn small" data-b="addjz" data-p="1">표물 말 세우기</button>' : "")) + (t.cid && t.o === ME.id ? '<button class="btn small" data-b="resheet">시트 다시 읽기</button>' : "") + '<button class="btn small danger" data-b="del">말 빼기</button></div>';
+        h += '<div class="sheet-actions"><button class="btn small" data-b="place">자리 옮기기(비용 없음)</button>' + (t.jz ? "" : '<button class="btn small" data-b="addjz">종자 세우기</button>' + (/표국/.test(tsc || "") ? '<button class="btn small" data-b="addjz" data-p="1">표물 말 세우기</button>' : "")) + (t.cid && t.o === ME.id ? '<button class="btn small" data-b="resheet">시트 다시 읽기</button>' : "") + (window.WX_ART ? '<label class="btn small">말 그림 넣기<input type="file" accept="image/*" data-f="tokimg" hidden></label>' + (t.ai ? '<button class="btn small" data-b="noimg">말 그림 빼기</button>' : "") : "") + '<button class="btn small danger" data-b="del">말 빼기</button></div>';
       } else h += '<p class="hint">♥' + lifeLeft(t) + (t.life ? " · 잃은 분야: " + (lostOf(t).join("·") || "없음") : "") + ((t.sts || []).length ? " · " + e(t.sts.join("·")) : "") + "</p>";
       h += "</div>";
     }
@@ -495,11 +514,22 @@
       h += '<details class="bd-box" data-keep="add"' + (list.length ? "" : " open") + '><summary><b>말 추가</b></summary><div class="gm-bar"><select id="bd-ch" aria-label="내 캐릭터">' + mine.map(function (c, i) { return '<option value="' + i + '">' + e((c.name || "이름 없음") + " · " + (c.lv || "")) + "</option>"; }).join("") + '</select><select id="bd-sd" aria-label="진영"><option value="A">갑</option><option value="B">을</option></select><button class="btn small" data-b="addme">내 캐릭터 올리기</button></div>' +
         (mine.length ? "" : '<p class="hint">인물지에서 캐릭터를 만들거나 명부에 올리면 여기 뜹니다.</p>') +
         (gm ? (npcs.length ? '<div class="gm-bar"><select id="bd-npc" aria-label="서고 NPC">' + npcs.map(function (n) { return '<option value="' + e(n.id) + '">' + e(n.n + " · " + (n.lv || "")) + "</option>"; }).join("") + '</select><button class="btn small" data-b="addnpc">서고 NPC 올리기(을)</button></div>' : "") +
-          '<div class="gm-bar"><input id="bd-mn" placeholder="이름(졸개·이물)" size="8" aria-label="이름"><label class="hint">수 <input id="bd-mc" type="number" min="1" max="8" value="1" style="width:3.5em"></label><label class="hint">생명력 <input id="bd-mh" type="number" min="1" max="40" value="1" style="width:3.5em"></label><label class="hint">목표치 <input id="bd-mt" type="number" min="2" max="12" value="7" style="width:3.5em"></label><button class="btn small" data-b="addmob">올리기(을)</button></div>' : "") + "</details>";
+          enSel() + '<div class="gm-bar"><input id="bd-mn" placeholder="이름(졸개·이물)" size="8" aria-label="이름"><label class="hint">수 <input id="bd-mc" type="number" min="1" max="8" value="1" style="width:3.5em"></label><label class="hint">생명력 <input id="bd-mh" type="number" min="1" max="40" value="1" style="width:3.5em"></label><label class="hint">목표치 <input id="bd-mt" type="number" min="2" max="12" value="7" style="width:3.5em"></label><button class="btn small" data-b="addmob">올리기(을)</button></div>' : "") + "</details>";
       h += '<div class="bd-box"><b>주사위</b><div class="gm-bar"><input id="bd-tv" type="number" min="2" max="12" placeholder="목표치" style="width:5em" aria-label="목표치"><input id="bd-lb" placeholder="무엇을(특기 이름)" size="10" aria-label="판정 이름"><button class="btn small" data-b="roll">2D6</button><button class="btn small" data-b="d6">1D6</button>' + (gm ? '<label class="hint"><input type="checkbox" data-f="secret"' + (SECRET ? " checked" : "") + "> 혼자 보기</label>" : "") + "</div></div>";
     }
     h += '<details class="bd-box" data-keep="help"><summary><b>처음이라면</b></summary><ol class="hint"><li><b>공력 정하기</b>: 말을 누르고 1~6을 고릅니다. 높을수록 먼저 움직이고, 그 수만큼 이동하고 코스트를 씁니다. 판정 합이 공력보다 낮으면 주화입마입니다.</li><li><b>이동</b>: GM이 공개하면 공력 높은 순서로 움직입니다. \'이동\' → 초록 칸(숫자는 드는 이동) → \'이동 마침\'. 다른 말이 선 칸은 지나갈 수 없습니다(적의 종자는 밟아 쓰러뜨릴 수 있고, 거기서 멈춥니다).</li><li><b>턴</b>: 공력 높은 순서. 무공을 누르면 효과가 펼쳐지고, 노란 테의 말을 누르면 명중 판정을 굴립니다. 끝나면 \'턴 마침\'. 공력이 같으면 동시행동이라 대미지는 그 공력이 끝난 뒤 적용됩니다.</li><li><b>맞으면</b>: 판 아래 상자에서 회피를 굴립니다. 실패하면 같은 자리에서 대미지를 받습니다(추가 생명력을 먼저 잃고, 접근전은 주사위가 분야를 정하고, 사격전은 고릅니다).</li><li><b>인접</b>: 앞뒤·양옆 네 칸입니다. 대각선은 인접이 아닙니다.</li><li>공력은 화면에서만 가립니다. 같이 하는 사람끼리 믿고 쓰는 판입니다.</li></ol></details>';
     return h;
+  }
+  /* 에너미 목록에서 고르면 아래 칸에 이름·생명력·목표치가 채워진다 */
+  function enSel() {
+    var l = window.WX_ENEMY && WX_ENEMY.list ? WX_ENEMY.list() : []; if (!l.length) return "";
+    var by = {}, LV = ["현경", "화경", "절정", "일류", "이류", "삼류"]; l.forEach(function (x) { (by[x.lv || "경지 미정"] = by[x.lv || "경지 미정"] || []).push(x); });
+    return '<div class="gm-bar"><select id="bd-en" aria-label="에너미 목록" data-f="en"><option value="">에너미 목록에서 고르기</option>' + Object.keys(by).sort(function (a, b) { return (LV.indexOf(a) + 9) % 9 - (LV.indexOf(b) + 9) % 9; }).map(function (k) { return '<optgroup label="' + e(k) + '">' + by[k].slice().sort(function (a, b) { return String(a.n).localeCompare(String(b.n)); }).map(function (x) { return '<option value="' + e(x.id) + '">' + e(String(x.n).replace(/\(.*$/, "") + " · " + (x.grade || "")) + "</option>"; }).join("") + "</optgroup>"; }).join("") + "</select></div>";
+  }
+  function enFill(id) {
+    var x = WX_ENEMY.list().filter(function (c) { return c.id === id; })[0]; if (!x) return;
+    var pc = toks().filter(function (k) { return k.s === "A" && k.c && !k.out; }).length || 3, tn = WX_ENEMY.tnOf(x);
+    document.getElementById("bd-mn").value = String(x.n).replace(/\(.*$/, ""); document.getElementById("bd-mh").value = WX_ENEMY.hpOf(x, pc); if (tn) document.getElementById("bd-mt").value = tn;
   }
   function logHtml() { return (R.log || []).slice(-120).map(function (l) { return '<div class="bd-l ' + e(l.k || "") + '"><b>' + e(l.w) + "</b> " + e(l.m) + "</div>"; }).join(""); }
   function nav() { return '<nav class="subtabs" aria-label="강호도"><a href="#map">전도·구역도</a><a href="#map-f">전장도(戰場圖)</a><a href="#map-b" aria-current="page">전투판(戰鬪板)</a></nav>'; }
@@ -694,11 +724,12 @@
     }
     if (act === "roll") { v = +document.getElementById("bd-tv").value || 0; var lb = document.getElementById("bd-lb").value.trim(), tt = t && ctrl(t) ? t : null; if (tt && tt.stun) { toast("주화입마라 판정할 수 없어요"); return; } var j2 = judge(v, tt && R.phase !== "plot" ? stunLine(tt) : 0, tt && !tt.c, 0, 0, tt); if (SECRET && isGm()) { if (JEM) { var ue = {}; up(ue); } toast((lb ? lb + " " : "") + j2.txt); draw(true); return; } say((lb ? lb + " " : "") + j2.txt, j2.ok === false ? "bad" : j2.ok ? "ok" : "", tt && j2.stun ? U(tt.id, { stun: true }) : {}); return; }
     if (act === "d6") { var r1 = d6(); if (SECRET && isGm()) { toast("1D6 → " + r1); return; } say("1D6 → " + r1); return; }
-    if (act === "addme") { var c = pcList()[+document.getElementById("bd-ch").value]; if (!c) { toast("인물지에서 캐릭터를 먼저 만들어 주세요"); return; } addTok({ n: c.name || "협객", o: ME.id, on: ME.name, s: document.getElementById("bd-sd").value, life: [1, 1, 1, 1, 1, 1], ex: exOf(c), c: slim(c), cid: c.id || "" }); return; }
-    if (act === "addnpc" && isGm()) { var np = WX_GM_NPCS().filter(function (n) { return n.id === document.getElementById("bd-npc").value; })[0]; if (np) addTok({ n: np.n, o: ME.id, on: "GM", s: "B", life: [1, 1, 1, 1, 1, 1], ex: exOf(np.c) + (np.grade === "두목" ? toks().filter(function (k) { return k.s === "A" && k.c && !k.out; }).length : 0), c: slim(np.c), nid: np.id }); return; }
+    if (act === "addme") { var c = pcList()[+document.getElementById("bd-ch").value]; if (!c) { toast("인물지에서 캐릭터를 먼저 만들어 주세요"); return; } var t0 = { n: c.name || "협객", o: ME.id, on: ME.name, s: document.getElementById("bd-sd").value, life: [1, 1, 1, 1, 1, 1], ex: exOf(c), c: slim(c), cid: c.id || "" }; if (c.portrait) { t0.ai = imKey("pc" + (c.id || c.name)); roundPic(c.portrait).then(function (u) { saveIm(t0.ai, u); }); } addTok(t0); return; }
+    if (act === "addnpc" && isGm()) { var np = WX_GM_NPCS().filter(function (n) { return n.id === document.getElementById("bd-npc").value; })[0]; if (np) artTok(np.art || np.id).then(function (ai) { addTok({ n: np.n, ai: ai, o: ME.id, on: "GM", s: "B", life: [1, 1, 1, 1, 1, 1], ex: exOf(np.c) + (np.grade === "두목" ? toks().filter(function (k) { return k.s === "A" && k.c && !k.out; }).length : 0), c: slim(np.c), nid: np.id }); }); return; }
     if (act === "addmob" && isGm()) {
       var nm = document.getElementById("bd-mn").value.trim() || "졸개", cnt = Math.max(1, Math.min(8, +document.getElementById("bd-mc").value || 1)), hp = Math.max(1, +document.getElementById("bd-mh").value || 1), tv = Math.max(2, Math.min(12, +document.getElementById("bd-mt").value || 7)), i2 = 0;
-      (function nx() { if (i2 >= cnt) return; i2++; addTok({ n: cnt > 1 ? nm + i2 : nm, o: ME.id, on: "GM", s: "B", hp: hp, tv: tv }).then(nx); })(); return;
+      var es = document.getElementById("bd-en"), eid = es && es.value || "";
+      artTok(eid).then(function (ai) { (function nx() { if (i2 >= cnt) return; i2++; addTok({ n: cnt > 1 ? nm + i2 : nm, ai: ai, o: ME.id, on: "GM", s: "B", hp: hp, tv: tv }).then(nx); })(); }); return;
     }
     if (!t || !ctrl(t)) return;
     if (act === "addjz") { var pr = b.dataset.p === "1", ax = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(function (d) { return [t.x + d[0], t.y + d[1]]; }).filter(function (q) { return q[0] >= 0 && q[1] >= 0 && q[0] < N && q[1] < N && !T().BLOCK[grid()[q[1]][q[0]]] && !at(q[0], q[1]); })[0]; if (!ax) { toast("인접한 빈 칸이 없어요"); return; } addTok({ n: t.n + (pr ? "의 표물" : "의 종자"), o: t.o, on: t.on || "", s: t.s, hp: pr ? 2 : 1, tv: 0, jz: true, jzp: pr, own: t.id }, ax); return; }
@@ -714,6 +745,7 @@
     else if (act === "stx") up(U(t.id, { sts: (t.sts || []).filter(function (s) { return s !== b.dataset.s; }) }));
     else if (act === "cure") { if (t.stun) { toast("주화입마라 판정할 수 없어요"); return; } var s = b.dataset.s, jc = judge(TN(t, CURE[s]), R.phase === "plot" ? 0 : stunLine(t), !t.c, 0, 0, t), uc = jc.ok ? U(t.id, { sts: (t.sts || []).filter(function (z) { return z !== s && !(s === "한기" && z === "빙결"); }) }) : jc.stun ? U(t.id, { stun: true }) : {}; if (!jc.ok && s === "외상") uc["tk." + t.id + ".dq"] = (t.dq || []).concat([{ ty: "접근전", n: 1, mn: "외상", r: R.round, g: 0 }]); say(s + " 해제 《" + CURE[s] + "》 " + jc.txt + (!jc.ok && s === "외상" ? " — 외상으로 접근전 1점" : ""), jc.ok ? "ok" : "bad", uc, t.n); }
     else if (act === "stroll") { var s6 = d6(), gs2 = giveSt(t, STS[s6 - 1]); say("상태이상표 " + s6 + ": " + gs2.txt, "bad", U(t.id, gs2.o), t.n); }
+    else if (act === "noimg") up(U(t.id, { ai: "" }));
     else if (act === "resheet") { var nc = pcList().filter(function (x) { return x.id === t.cid; })[0]; if (nc) { up(U(t.id, { c: slim(nc), n: nc.name || t.n })); toast("시트를 다시 읽었어요"); } else toast("이 기기에서 그 캐릭터를 찾지 못했어요"); }
     else if (act === "del") { if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "한 번 더 누르면 뺌"; return; } var tk = Object.assign({}, R.tk); delete tk[t.id]; SEL = ""; MODE = null; say(t.n + " 퇴장", "sys", { tk: tk, pd: (R.pd || []).filter(function (p) { return p.a !== t.id && p.b !== t.id; }) }, "판"); }
   }
@@ -737,6 +769,8 @@
     else if ((f === "pair" || f === "decl") && t && ctrl(t)) { var o3 = {}, nk = tok(el.value); o3[f] = el.value; say((f === "pair" ? "짝: " : "예고한 표적: ") + (nk ? nk.n : "없음"), "sys", U(t.id, o3), t.n); }
     else if (f === "addmk" && t && ctrl(t) && el.value) { var om = {}; om["mks." + el.value] = 1; up(U(t.id, om)); }
     else if (f === "addst" && t && ctrl(t) && el.value) { var ga = giveSt(t, el.value); say("상태이상 " + ga.txt, "bad", U(t.id, ga.o), t.n); }
+    else if (f === "en" && isGm()) { if (el.value) enFill(el.value); }
+    else if (f === "tokimg" && t && ctrl(t)) { var tf = el.files && el.files[0]; if (tf) WX_ART.shrink(tf, "t").then(function (u) { var k9 = imKey("tk" + t.id + Date.now().toString(36)); return saveIm(k9, u).then(function () { up(U(t.id, { ai: k9 })); }); }).catch(function () { toast("그림을 읽지 못했어요"); }); }
     else if (isGm() && f === "ter") say("전장: " + el.value, "sys", { ter: el.value }, "판");
     else if (isGm() && f === "pre") up({ pre: el.checked });
     else if (isGm() && f === "set") setMap(F().setOf(el.value).maps[0].rows, el.value);
@@ -771,9 +805,9 @@
     view.innerHTML = listHtml();
     var f = document.getElementById("bd-new");
     if (f) f.onsubmit = function (ev) { ev.preventDefault(); create({ n: document.getElementById("bd-rn").value.trim() }); };
-    view.onclick = function (ev) { var b = ev.target.closest("[data-delroom]"); if (!b) return; if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "한 번 더 누르면 없앰"; return; } DB.collection("rooms").doc(b.dataset.delroom).delete().catch(function () { toast("없애지 못했어요"); }); };
+    view.onclick = function (ev) { var b = ev.target.closest("[data-delroom]"); if (!b) return; if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "한 번 더 누르면 없앰"; return; } DB.collection("rooms").doc(b.dataset.delroom).delete().then(function () { return DB.collection("rooms").doc(b.dataset.delroom + "-im").delete().catch(function () { }); }, function () { toast("없애지 못했어요"); }); };
   }
-  function stop() { if (unR) { unR(); unR = null; } R = null; }
+  function stop() { if (unR) { unR(); unR = null; } if (unI) { unI(); unI = null; } IMG = {}; IMX = false; R = null; }
   function render(v, id) {
     view = v; var api = A(); DB = api.db ? api.db() : null; var me = api.me ? api.me() : null; if (me) ME = me;
     if (!ME.name && window.firebase && firebase.auth && firebase.auth().currentUser) ME.name = firebase.auth().currentUser.displayName || "";
@@ -782,11 +816,12 @@
     if (!DB) { view.innerHTML = listHtml(); if (tries++ < 12) setTimeout(function () { if (/^#map-b/.test(location.hash)) render(view, id); }, 700); return; }
     if (!id) {
       stop(); RID = "";
-      if (!unL) unL = DB.collection("rooms").onSnapshot(function (s) { LIST = s.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); }); drawList(); }, function () { LIST = []; drawList(); });
+      if (!unL) unL = DB.collection("rooms").onSnapshot(function (s) { LIST = s.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).filter(function (d) { return d.k !== "im"; }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); }); drawList(); }, function () { LIST = []; drawList(); });
       drawList(); return;
     }
     if (id === RID && R) { draw(true); return; }
     stop(); RID = id; SEL = ""; MODE = null; INFO = ""; view.innerHTML = A().viewHead("map", "전투판(戰鬪板)") + nav() + '<p class="hint">판을 여는 중…</p>';
+    unI = DB.collection("rooms").doc(id + "-im").onSnapshot(function (d) { var m = d.exists === false || !d.data ? null : d.data(); IMX = !!m; IMG = (m && m.im) || {}; if (R) draw(true); }, function () { });
     unR = DB.collection("rooms").doc(id).onSnapshot(function (d) {
       if (!/^#map-b-/.test(location.hash)) { stop(); return; }
       var data = d.exists === false || !d.data ? null : d.data();

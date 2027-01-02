@@ -87,6 +87,19 @@ window.WX_FB = true;
             .then(function () { alert("끝났어요. GM 꾸러미를 넣었어요."); location.reload(); }, function (e) { nm.textContent = "자료 가져오기"; alert("넣지 못했어요: " + (e && (e.code || e.message) || e)); });
           return;
         }
+        /* 서고 그림(gmart): 처음 넣은 그림만 갈고, 주인장이 바꾼 그림(u-…, _u)은 그대로 둔다 */
+        var art = docs.filter(function (d) { return /^gmart\//.test(d.path || ""); });
+        if (art.length && art.length === docs.length) {
+          if (!confirm("서고 그림 " + art.length + "개 문서를 넣을까요?\n(직접 바꾼 그림과 다른 자료는 건드리지 않아요)")) return;
+          var adb = firebase.firestore(), nl = lab.firstChild, done = 0, miss = 0, k = 0, last = art.filter(function (d) { return d.path === "gmart/_idx"; }), q = art.filter(function (d) { return d.path !== "gmart/_idx"; });
+          function one() {
+            if (k >= q.length) return Promise.resolve();
+            var d = q[k++]; return adb.doc(d.path).set(d.data).catch(function (e) { miss++; console.warn(d.path, e); }).then(function () { done++; nl.textContent = "그림 넣는 중 " + done + "/" + q.length; return one(); });
+          }
+          Promise.all([one(), one(), one(), one()]).then(function () { return Promise.all(last.map(function (d) { return adb.doc(d.path).set(d.data); })); })
+            .then(function () { alert("끝났어요. 그림 " + (done - miss) + "개 저장" + (miss ? ", " + miss + "개 실패(다시 가져오면 돼요)" : "")); location.reload(); }, function (e) { nl.textContent = "자료 가져오기"; alert("넣지 못했어요: " + (e && (e.code || e.message) || e)); });
+          return;
+        }
         var gm = docs.filter(function (d) { return /^(gmn-|gmg-|gmnpc|gmgibo)/.test(d.path || ""); });
         var gmOnly = false;
         if (gm.length && confirm("GM 서고(NPC·기보) 문서 " + gm.length + "개만 덮어쓸까요?\n(PC·방명록·공지는 건드리지 않아요. 파일에 없는 서고 문서는 지워요. 던전메이커 던전은 남겨요)")) { docs = gm; gmOnly = true; }
